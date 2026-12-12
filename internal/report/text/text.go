@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/qshiftlabs/qshift/internal/grade"
 	"github.com/qshiftlabs/qshift/internal/model"
 )
 
@@ -75,7 +76,7 @@ func Write(w io.Writer, res *model.ScanResult) error {
 		_, err := fmt.Fprintln(w, "No grade: nothing could be checked")
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "Grade %s (%s profile)\n", res.Grade, profileName(res.Profile)); err != nil {
+	if _, err := fmt.Fprintf(w, "Grade %s (%s profile)\n", res.Grade, grade.ProfileName(res.Profile)); err != nil {
 		return err
 	}
 	for _, s := range res.NextSteps {
@@ -127,16 +128,6 @@ func Clean(s string) string {
 		}
 		return r
 	}, s)
-}
-
-func profileName(p string) string {
-	switch p {
-	case "nist":
-		return "NIST IR 8547"
-	case "cnsa2", "":
-		return "CNSA 2.0"
-	}
-	return p
 }
 
 func plural(n int, one, many string) string {

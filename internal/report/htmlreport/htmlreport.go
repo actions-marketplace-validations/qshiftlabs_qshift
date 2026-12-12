@@ -14,6 +14,7 @@ import (
 
 	"github.com/qshiftlabs/qshift/deadlines"
 	"github.com/qshiftlabs/qshift/internal/certs"
+	"github.com/qshiftlabs/qshift/internal/grade"
 	"github.com/qshiftlabs/qshift/internal/model"
 	"github.com/qshiftlabs/qshift/internal/probe/sshprobe"
 	"github.com/qshiftlabs/qshift/internal/probe/tlsprobe"
@@ -160,12 +161,8 @@ func Write(w io.Writer, res *model.ScanResult, o Options) error {
 		Rules:       res.RulesLoaded,
 		Excluded:    res.Excluded,
 		Warnings:    res.Warnings,
-		ProfileName: "CNSA 2.0",
-		ProfileText: "NSA CNSA 2.0: only ML-KEM-1024, ML-DSA-87, AES-256 and SHA-384 or stronger count as ready.",
-	}
-	if res.Profile == "nist" {
-		v.ProfileName = "NIST IR 8547"
-		v.ProfileText = "NIST IR 8547: every NIST standardized ML-KEM, ML-DSA and SLH-DSA parameter set, and the hybrid key exchanges built on ML-KEM, count as ready."
+		ProfileName: grade.ProfileName(res.Profile),
+		ProfileText: grade.ProfileText(res.Profile),
 	}
 	if v.Title == "" {
 		v.Title = defaultTitle(res)

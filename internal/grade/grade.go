@@ -26,6 +26,28 @@ const (
 // Profiles lists the accepted profile names, default first.
 var Profiles = []string{ProfileCNSA2, ProfileNIST, ProfileEU}
 
+// ProfileName is the name reports show for a profile; empty means cnsa2.
+func ProfileName(p string) string {
+	switch p {
+	case ProfileNIST:
+		return "NIST IR 8547"
+	case ProfileEU:
+		return "EU (ECCG ACM 3.0)"
+	}
+	return "CNSA 2.0"
+}
+
+// ProfileText says in one sentence what counts as ready under a profile.
+func ProfileText(p string) string {
+	switch p {
+	case ProfileNIST:
+		return "NIST IR 8547: every NIST standardized ML-KEM, ML-DSA and SLH-DSA parameter set, and the hybrid key exchanges built on ML-KEM, count as ready."
+	case ProfileEU:
+		return "EU ECCG ACM 3.0: ML-KEM-768 or -1024 in a hybrid, ML-DSA-65 or -87, SLH-DSA, LMS, XMSS and FrodoKEM-976 or -1344 count as ready."
+	}
+	return "NSA CNSA 2.0: only ML-KEM-1024, ML-DSA-87, AES-256 and SHA-384 or stronger count as ready."
+}
+
 // MaxMediumForA is how many medium findings an A still allows.
 const MaxMediumForA = 3
 

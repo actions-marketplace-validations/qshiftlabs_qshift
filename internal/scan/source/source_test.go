@@ -994,6 +994,11 @@ var ruleCases = []ruleCase{
 	{"ruby cache key", "a.rb", "ruby", "require 'digest'\n@@cache_key = Digest::SHA1.hexdigest(cache_key + name)[0..10]\n", []string{"ruby-weak-hash"}, "info"},
 	{"ruby short hash of a token", "a.rb", "ruby", "require 'digest'\nid = Digest::SHA1.hexdigest(api_token)[0..10]\n", []string{"ruby-weak-hash"}, "high"},
 	{"ruby plain sha1", "a.rb", "ruby", "require 'digest'\nsha = Digest::SHA1.hexdigest(url)\n", []string{"ruby-weak-hash"}, "high"},
+	{"ruby class comparison", "a.rb", "ruby", "require 'openssl'\nif hash_class == Digest::MD5 || hash_class == OpenSSL::Digest::MD5\n", nil, ""},
+	{"ruby error text", "a.rb", "ruby", "require 'openssl'\nraise ArgumentError, \"Expected OpenSSL::Digest::SHA1, got #{k}.\"\n", nil, ""},
+	{"ruby compare to a computed md5", "a.rb", "ruby", "require 'digest'\nok = expected == Digest::MD5.hexdigest(body)\n", []string{"ruby-weak-hash"}, "high"},
+	{"ruby raise after computing", "a.rb", "ruby", "require 'digest'\nraise BadSum unless Digest::MD5.hexdigest(body) == sum\n", []string{"ruby-weak-hash"}, "high"},
+	{"ruby name-based uuid", "a.rb", "ruby", "require 'openssl'\nuuid_from_hash(OpenSSL::Digest::SHA1, uuid_namespace, name)\n", []string{"ruby-weak-hash"}, "info"},
 
 	//rust
 	{"rust dsa", "a.rs", "rust", "use dsa::{Components, SigningKey};\nlet c = dsa::Components::generate(&mut rng, dsa::KeySize::DSA_2048_256);\n", []string{"rust-dsa"}, model.LevelHigh},

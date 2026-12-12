@@ -22,6 +22,10 @@ match:
     - '(?i)\bOpenSSL::Digest\.(new|digest|hexdigest)\s*\(\s*[''"](md4|md5|sha1)[''"]'
   not_patterns:
     - '(?i)\b(Digest::(MD5|SHA1)|OpenSSL::Digest::(MD5|SHA1))\.(hexdigest|digest|base64digest)\s*\(?\s*[@:]?\w*(pass|pwd|secret)'
+    #a comparison, often to refuse it, and an error message that only names it
+    - '[=!]=\s*(OpenSSL::)?Digest::(MD4|MD5|SHA1)\s*($|[)&|,;]|then\b)'
+    - '\bDigest::(MD4|MD5|SHA1)\s*[=!]='
+    - '^\s*raise\b[^"'']*["''][^"'']*Digest::(MD4|MD5|SHA1)\b'
 finding:
   algorithm: MD5/SHA-1
   primitive: hash
@@ -29,10 +33,11 @@ finding:
   confidence: medium
   cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
   fix: "Use Digest::SHA384 / Digest::SHA512 or OpenSSL::Digest.new(\"SHA384\"). If it is only a non-security id or checksum, suppress it with a reason (# qshift:ignore ruby-weak-hash checksum)."
-  #a cache key, cache buster or ETag on the line, or the hash cut to a few characters or taken modulo a
-  #number (avatar colors, shard numbers, short names); never on a line about a token, secret or signature
+  #a cache key, cache buster, ETag or name-based UUID (RFC 9562 v3/v5) on the line, or the hash cut to a
+  #few characters or taken modulo a number (avatar colors, shard numbers, short names); never on a line
+  #about a token, secret or signature
   downgrade:
-    pattern: '(?i)(\bcache_?key|cache_?bust|\betag\b|\[0\.\.\.?\d{1,2}\]|\.to_i\(16\)\s*%|\bunpack1?\([^)]*\)\s*>>)'
+    pattern: '(?i)(\bcache_?key|cache_?bust|\betag\b|\buuid|\[0\.\.\.?\d{1,2}\]|\.to_i\(16\)\s*%|\bunpack1?\([^)]*\)\s*>>)'
     not_pattern: '(?i)(token|secret|passw|sign|verif|hmac|auth|key_generator)'
     level: info
     note: "used as an id, cache key or checksum here, not for security: shown, not graded"

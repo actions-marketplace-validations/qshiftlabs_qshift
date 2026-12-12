@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/qshiftlabs/qshift/internal/grade"
 	"github.com/qshiftlabs/qshift/internal/model"
 )
 
@@ -37,15 +38,15 @@ type group struct {
 func Write(w io.Writer, res *model.ScanResult, o Options) error {
 	var b strings.Builder
 	c := res.Counts()
-	grade := res.Grade
-	if grade == "" {
-		grade = "-"
+	shown := res.Grade
+	if shown == "" {
+		shown = "-"
 	}
-	fmt.Fprintf(&b, "## qshift: grade %s\n\n", grade)
+	fmt.Fprintf(&b, "## qshift: grade %s\n\n", shown)
 	if res.Grade == "" {
 		b.WriteString("No grade: nothing could be checked.\n\n")
 	}
-	fmt.Fprintf(&b, "Graded against the %s profile. %s.\n\n", profileName(res.Profile), scope(res))
+	fmt.Fprintf(&b, "Graded against the %s profile. %s.\n\n", grade.ProfileName(res.Profile), scope(res))
 	b.WriteString("| Quantum-vulnerable | Weak today | Below profile | Note | Ready | Waiting on others | Ignored |\n|---:|---:|---:|---:|---:|---:|---:|\n")
 	fmt.Fprintf(&b, "| %d | %d | %d | %d | %d | %d | %d |\n\n", c[model.LevelCritical], c[model.LevelHigh], c[model.LevelMedium], c[model.LevelInfo], c[model.LevelOK], res.Waiting(), suppressed(res))
 	if lines := res.Coverage.Lines(); len(lines) > 1 {
@@ -198,13 +199,6 @@ func levelName(l model.Level) string {
 		return "Note"
 	}
 	return "Ready"
-}
-
-func profileName(p string) string {
-	if p == "nist" {
-		return "NIST IR 8547"
-	}
-	return "CNSA 2.0"
 }
 
 func scope(res *model.ScanResult) string {

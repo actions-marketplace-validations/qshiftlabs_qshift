@@ -107,3 +107,16 @@ func TestParseProfile(t *testing.T) {
 		t.Error("want an error")
 	}
 }
+
+func TestProfileName(t *testing.T) {
+	for p, want := range map[string]string{"": "CNSA 2.0", ProfileCNSA2: "CNSA 2.0", ProfileNIST: "NIST IR 8547", ProfileEU: "EU (ECCG ACM 3.0)"} {
+		if got := ProfileName(p); got != want {
+			t.Errorf("ProfileName(%q) = %q, want %q", p, got, want)
+		}
+	}
+	for _, p := range Profiles {
+		if ProfileText(p) == "" || p != ProfileCNSA2 && ProfileText(p) == ProfileText(ProfileCNSA2) {
+			t.Errorf("ProfileText(%q) missing or the cnsa2 one", p)
+		}
+	}
+}

@@ -101,6 +101,15 @@ func TestReportNIST(t *testing.T) {
 	}
 }
 
+func TestReportEU(t *testing.T) {
+	res := sample()
+	res.Profile = "eu"
+	out := render(t, res, Options{})
+	if !strings.Contains(out, "EU (ECCG ACM 3.0)") || strings.Contains(out, "only ML-KEM-1024") {
+		t.Error("eu report shows another profile")
+	}
+}
+
 func TestReportWaiting(t *testing.T) {
 	res := sample()
 	res.Findings = append(res.Findings, model.Finding{RuleID: "cert-key-rsa", Kind: model.KindCertificate, Level: model.LevelCritical, Algorithm: "RSA", KeySize: 2048,
