@@ -123,6 +123,7 @@ runs:
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_SNIPPETS: ${{ inputs.snippets }}
         INPUT_ARGS: ${{ inputs.args }}
+        INPUT_UPLOAD: ${{ inputs.upload-key != '' }}
         LINK_BASE: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/
       run: bash "$GITHUB_ACTION_PATH/action/scan.sh"
 
@@ -177,6 +178,7 @@ runs:
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_SNIPPETS: ${{ inputs.snippets }}
         INPUT_ARGS: ${{ inputs.args }}
+        INPUT_UPLOAD: ${{ inputs.upload-key != '' }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         GH_TOKEN: ${{ inputs.token }}

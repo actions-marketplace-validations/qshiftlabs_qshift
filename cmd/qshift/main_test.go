@@ -65,7 +65,7 @@ func TestScanJSON(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &res); err != nil {
 		t.Fatal(err)
 	}
-	if res.FilesScanned != 69 || len(res.Findings) != 300 {
+	if res.FilesScanned != 71 || len(res.Findings) != 319 {
 		t.Errorf("files %d, findings %d", res.FilesScanned, len(res.Findings))
 	}
 }
@@ -97,6 +97,40 @@ func TestScanCBOMInventory(t *testing.T) {
 	}
 	if b, err := os.ReadFile(cbomFile); err != nil || !strings.Contains(string(b), `"name": "SHA-256"`) {
 		t.Errorf("--cbom file lacks the inventory: %v", err)
+	}
+}
+
+func TestScanJSONInventory(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"app.py":     "import hashlib\ncontent = hashlib.sha256(b).hexdigest()\n",
+		"nginx.conf": "server {\n  ssl_ciphers ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;\n}\n",
+	})
+	var out, errOut bytes.Buffer
+	if code := run([]string{"scan", dir, "--format", "json", "--inventory", "--no-snippets"}, &out, &errOut); code != exitOK {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	var res struct {
+		Inventory []struct {
+			RuleID    string   `json:"ruleId"`
+			Algorithm string   `json:"algorithm"`
+			Suites    []string `json:"suites"`
+			Location  struct {
+				Path string `json:"path"`
+				Line int    `json:"line"`
+			} `json:"location"`
+		} `json:"inventory"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	var sha, suites bool
+	for _, it := range res.Inventory {
+		sha = sha || (it.Algorithm == "SHA-256" && it.Location.Path == "app.py" && it.Location.Line == 2)
+		suites = suites || (it.RuleID == "inv-conf-tls-suites" && len(it.Suites) == 2 && it.Suites[0] == "ECDHE-ECDSA-AES256-GCM-SHA384")
+	}
+	if !sha || !suites || strings.Contains(out.String(), "hexdigest") || strings.Contains(out.String(), "ssl_ciphers") {
+		t.Errorf("inventory in JSON:\n%s", out.String())
 	}
 }
 

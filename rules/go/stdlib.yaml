@@ -120,6 +120,14 @@ finding:
   confidence: high
   cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
   fix: "Use crypto/sha512 (sha512.New384 or sha512.New)."
+  #md5/sha1 New or Sum in a function that makes a lookup key, checksum, ETag or certificate key id (RFC 5280
+  #SHA-1 method), named so as a whole word at the end of its name; never in a signing, password or key function
+  downgrade:
+    pattern: '\b(md5|sha1)\.(New|Sum)\b'
+    function: '(^|[a-z0-9])(Bucket|Cache|Shard|Partition|Dedup|Lookup)Key$|^(bucket|cache|shard|partition|dedup|lookup)Key$|(^|_)(bucket|cache|shard|partition|dedup|lookup)_key$|(^|[a-z0-9])(ETag|Etag|Checksum|SubjectKeyI[Dd]|KeyIdentifier|GranteeI[Dd])$|^(etag|checksum|subjectKeyI[Dd]|keyIdentifier|granteeI[Dd])$|(^|_)(etag|checksum|subject_key_id|key_identifier|grantee_id)$|GroupName'
+    not_function: '(?i)(sign|verif|passw|auth|hmac|token|secret|deriv|kdf|crypt|cipher)'
+    level: info
+    note: "used as an id or checksum here, not for security: shown, not graded"
 ---
 id: go-weak-cipher
 language: go

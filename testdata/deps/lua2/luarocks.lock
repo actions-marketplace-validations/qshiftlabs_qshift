@@ -1,0 +1,7 @@
+return {
+   dependencies = {
+      ["lua-resty-openssl"] = "1.10.1-1",
+      ["lua-resty-rsa"] = "1.1.1-1",
+      ["lua"] = "5.1-1",
+   },
+}

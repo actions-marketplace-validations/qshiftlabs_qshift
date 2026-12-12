@@ -164,11 +164,24 @@ type ScanResult struct {
 	// Inventory is cryptography that is fine to keep (AES, SHA-2, TLS 1.3...): the CBOM lists it, no
 	// other output shows it, and it is never graded
 	Inventory []Finding `json:"-"`
+	// Listed is the inventory in the JSON result, without code lines (--inventory), for the website's CBOM
+	Listed []InventoryItem `json:"inventory,omitempty"`
 	// Endpoints holds what each probed server offers (versions, groups, certificates, SSH algorithms)
 	Endpoints []any `json:"endpoints,omitempty"`
 	// BaselineFile is the baseline the findings were compared with, NewFindings how many it does not list
 	BaselineFile string `json:"baselineFile,omitempty"`
 	NewFindings  int    `json:"newFindings,omitempty"`
+}
+
+// InventoryItem is one use of cryptography that is fine to keep, as the JSON result lists it
+type InventoryItem struct {
+	RuleID    string   `json:"ruleId"`
+	Algorithm string   `json:"algorithm"`
+	Primitive string   `json:"primitive,omitempty"`
+	KeySize   int      `json:"keySize,omitempty"`
+	Location  Location `json:"location"`
+	// Suites are the cipher suites a TLS suite list names
+	Suites []string `json:"suites,omitempty"`
 }
 
 // Coverage counts the files a folder scan found and what it left out.
@@ -223,7 +236,7 @@ func (c *Coverage) Lines() []string {
 	return out
 }
 
-// countList writes "Dart (40), Lua (3)" with at most 8 names, the rest as "and N more"
+// countList writes "Perl (40), Haskell (3)" with at most 8 names, the rest as "and N more"
 func countList(cs []CoverageCount, suffix string) string {
 	const shown = 8
 	var parts []string

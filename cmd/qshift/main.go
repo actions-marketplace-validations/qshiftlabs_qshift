@@ -191,6 +191,7 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	writeBaseline := fs.String("write-baseline", "", "write today's findings to this baseline file (then use it with --baseline)")
 	configPath := fs.String("config", "", "config file (default: .qshift.yml or .qshift.yaml in the scanned folder)")
 	noConfig := fs.Bool("no-config", false, "do not read a config file")
+	withInventory := fs.Bool("inventory", false, "JSON: also list the cryptography that is fine to keep, without code lines (the qshiftlabs.com pack builds its CBOM from it)")
 	cbomFindingsOnly := fs.Bool("cbom-findings-only", false, "CBOM: list only the findings, not the cryptography that is fine to keep (AES, SHA-2, TLS 1.3...)")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
@@ -307,9 +308,9 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return exitError
 	}
-	//only a CBOM shows the inventory, so other formats do not scan for it
+	//only a CBOM and --inventory show the inventory, so other formats do not scan for it
 	var inventory *rules.Set
-	if (*rf.format == "cbom" || *rf.cbomPath != "") && !*cbomFindingsOnly {
+	if ((*rf.format == "cbom" || *rf.cbomPath != "") && !*cbomFindingsOnly) || *withInventory {
 		if inventory, err = loadInventory(); err != nil {
 			fmt.Fprintln(stderr, err)
 			return exitError
@@ -489,6 +490,13 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	if *noSnippets {
 		dropSnippets(res.Findings)
 	}
+	if *withInventory {
+		res.Listed = cbom.Items(res.Inventory)
+		//loaded for the JSON list: a CBOM written in the same run still lists only the findings
+		if *cbomFindingsOnly {
+			res.Inventory = nil
+		}
+	}
 	summarize(res, profile)
 	if files == 0 {
 		noGrade(res)
@@ -509,7 +517,7 @@ func coverageOf(list []walk.File, analyzed, notRead int, ignoredDirs map[string]
 	for _, f := range list {
 		if l := source.OtherLanguage(f.Rel); l != "" {
 			other[l]++
-		} else if testsLeftOut && source.LanguageOf(f.Rel) != "" && source.IsTestFile(f.Entry.Name()) {
+		} else if testsLeftOut && source.LanguageOf(f.Rel) != "" && source.IsTestSource(f.Rel) {
 			c.TestFiles++
 		}
 	}

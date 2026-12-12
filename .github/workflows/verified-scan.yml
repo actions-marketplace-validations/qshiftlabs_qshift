@@ -118,6 +118,9 @@ jobs:
           args=(scan code --format json --no-gitignore)
           [ -n "$PROFILE" ] && args+=(--profile "$PROFILE")
           [ "$SNIPPETS" = "true" ] || args+=(--no-snippets)
+          #the website builds the CBOM of the pack from it
+          help="$("$QSHIFT_BIN" scan --help 2>&1 || true)"
+          if [[ "$help" == *-inventory* ]]; then args+=(--inventory); fi
           "$QSHIFT_BIN" "${args[@]}" > "$RUNNER_TEMP/qshift.json"
 
       - name: Upload

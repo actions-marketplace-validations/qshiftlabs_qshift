@@ -1,0 +1,18 @@
+id: lua-jwt-classic-alg
+language: lua
+description: JWT signed with RSA, ECDSA or EdDSA (lua-resty-jwt, Kong and APISIX JWT plugins and friends)
+match:
+  requires_import:
+    - "jwt"
+    - "JWT"
+    - "jws"
+    - "jose"
+  patterns:
+    - '[''"]((RS|PS|ES)(256|384|512)K?|EdDSA|Ed25519)[''"]'
+finding:
+  algorithm: RSA/ECDSA (JWT)
+  primitive: signature
+  level: critical
+  confidence: medium
+  cnsa2: "Quantum-vulnerable signature. JOSE ML-DSA algorithms are still being standardized; plan ML-DSA-87."
+  fix: "Keep the algorithm configurable and tokens short-lived; switch to ML-DSA when your JWT library supports it."

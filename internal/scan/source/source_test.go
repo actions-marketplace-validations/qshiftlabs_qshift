@@ -47,8 +47,8 @@ func TestCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if files != 69 {
-		t.Errorf("files scanned = %d, want 69", files)
+	if files != 71 {
+		t.Errorf("files scanned = %d, want 71", files)
 	}
 	var got []string
 	for _, f := range findings {
@@ -308,6 +308,25 @@ func TestCorpus(t *testing.T) {
 		"go/k8skeys.go:11 go-k8s-ecdsa-key",
 		"go/k8skeys.go:12 go-k8s-ecdsa-key",
 		"go/k8skeys.go:13 go-k8s-selfsigned-cert",
+		"lua/jwt.lua:4 lua-jwt-classic-alg",
+		"lua/jwt.lua:6 lua-rsa 2048",
+		"lua/jwt.lua:10 lua-ffi-openssl-classic",
+		"lua/jwt.lua:11 lua-weak-hash",
+		"lua/keys.lua:5 lua-weak-hash",
+		"lua/keys.lua:10 lua-rsa 3072",
+		"lua/keys.lua:11 lua-rsa-default",
+		"lua/keys.lua:12 lua-ec-ecx",
+		"lua/keys.lua:13 lua-dh-dsa 2048",
+		"lua/keys.lua:15 lua-ec-ecx",
+		"lua/keys.lua:17 lua-pq-below-cnsa2",
+		"lua/keys.lua:18 lua-pq-cnsa2",
+		"lua/keys.lua:23 lua-weak-hash",
+		"lua/keys.lua:24 lua-weak-hash",
+		"lua/keys.lua:25 lua-weak-hash",
+		"lua/keys.lua:31 lua-weak-cipher",
+		"lua/keys.lua:32 lua-aes-128",
+		"lua/keys.lua:33 lua-resty-aes-md5-kdf",
+		"lua/keys.lua:35 lua-insecure-random-secret",
 		"go/pgpprofile.go:9 go-openpgp-key-algo-classic",
 		"go/pgpprofile.go:10 go-openpgp-key-algo-classic",
 		"go/pgpprofile.go:11 go-openpgp-key-algo-pq-below-cnsa2",
@@ -672,6 +691,9 @@ var ruleCases = []ruleCase{
 	{"erlang mldsa87", "a.erl", "erlang", "Sig = crypto:sign(mldsa87, none, Msg, Key),\n", []string{"erlang-pq-cnsa2"}, model.LevelOK},
 	{"erlang salt rand", "a.erl", "erlang", "Salt = rand:bytes(16),\n", []string{"erlang-insecure-random-nonce"}, model.LevelInfo},
 	{"elixir nonce enum random", "a.ex", "erlang", "nonce = Enum.random(1..1000)\n", []string{"erlang-insecure-random-nonce"}, model.LevelInfo},
+	{"lua salt math.random", "a.lua", "lua", "local salt = math.random(1, 1e9)\n", []string{"lua-insecure-random-nonce"}, model.LevelInfo},
+	{"lua strong random and sandbox name list", "a.lua", "lua", "local token = resty_random.bytes(32)\nlocal names = [[\nngx.md5   ngx.sha1_bin   ngx.now\n]]\n--[==[\nlocal k = ngx.md5(x)\n]==]\n", nil, ""},
+	{"lua md5 alias with comment", "a.lua", "lua", "local md5 = ngx.md5 -- cache key\n", []string{"lua-weak-hash"}, model.LevelHigh},
 	{"erlang strong rand", "a.erl", "erlang", "Token = crypto:strong_rand_bytes(32),\nSalt = p1_rand:bytes(16),\n", nil, ""},
 	{"erlang sha256 and hmac sha1", "a.erl", "erlang", "H = crypto:hash(sha256, D),\nM = crypto:mac(hmac, sha, K, D),\nC = crypto:hash_init(sha512),\n", nil, ""},
 	{"erlang hash_init md5", "a.erl", "erlang", "Ctx = crypto:hash_init(md5),\n", []string{"erlang-weak-hash"}, model.LevelHigh},
@@ -930,6 +952,16 @@ var ruleCases = []ruleCase{
 	{"go mldsa65", "a.go", "go", "import \"crypto/mldsa\"\nk, _ := mldsa.GenerateKey(mldsa.MLDSA65())\n", []string{"go-mldsa-below-87"}, model.LevelMedium},
 	{"go mldsa87", "a.go", "go", "import \"crypto/mldsa\"\nk, _ := mldsa.GenerateKey(mldsa.MLDSA87())\n", []string{"go-mldsa-87"}, model.LevelOK},
 	{"go dereference", "a.go", "go", "import \"crypto/sha1\"\n*h = sha1.New()\n", []string{"go-weak-hash"}, ""},
+	{"go hash as a bucket key", "a.go", "go", "import \"crypto/sha1\"\nfunc (f *BucketFactory) BucketKey(s string) string {\n\th := sha1.New()\n\treturn \"\"\n}\n", []string{"go-weak-hash"}, "info"},
+	{"go hash as a certificate key id", "a.go", "go", "import \"crypto/sha1\"\nfunc sha1SubjectKeyID(b []byte) []byte {\n\th := sha1.Sum(b)\n\treturn h[:]\n}\n", []string{"go-weak-hash"}, "info"},
+	{"go hash of a password", "a.go", "go", "import \"crypto/sha1\"\nfunc ScrambleMysqlNativePassword(s []byte) []byte {\n\tcrypt := sha1.New()\n\treturn nil\n}\n", []string{"go-weak-hash"}, "high"},
+	{"go hash after a key function ended", "a.go", "go", "import \"crypto/sha1\"\nfunc cacheKey() string {\n\treturn \"\"\n}\n\nvar h = sha1.New()\n", []string{"go-weak-hash"}, "high"},
+	{"go hash in a tag function", "a.go", "go", "import \"crypto/sha1\"\nfunc computeTag(key []byte) []byte {\n\th := sha1.New()\n\treturn nil\n}\n", []string{"go-weak-hash"}, "high"},
+	{"go hash in a signing checksum function", "a.go", "go", "import \"crypto/sha1\"\nfunc (s *Signer) SignChecksum(b []byte) []byte {\n\th := sha1.Sum(b)\n\treturn h[:]\n}\n", []string{"go-weak-hash"}, "high"},
+	{"go hash deriving a cache key", "a.go", "go", "import \"crypto/md5\"\nfunc deriveCacheKey(p string) string {\n\th := md5.Sum([]byte(p))\n\treturn \"\"\n}\n", []string{"go-weak-hash"}, "high"},
+	{"go algorithm value in a checksum function", "a.go", "go", "import \"crypto\"\nfunc fileChecksum() crypto.Hash {\n\treturn crypto.SHA1\n}\n", []string{"go-weak-hash"}, "high"},
+	{"lua redis script sha", "a.lua", "lua", "local incr_script_sha = to_hex(ngx.sha1_bin(incr_script))\n", []string{"lua-weak-hash"}, "info"},
+	{"lua md5 of a subscription secret", "a.lua", "lua", "local sig = ngx.md5(subscription_secret)\n", []string{"lua-weak-hash"}, "high"},
 	{"go doc block", "a.go", "go", "import \"crypto/md5\"\n/*\nmd5.Sum(b) was the old way\n*/\nvar x int\n", nil, ""},
 
 	//java
@@ -1110,6 +1142,30 @@ func TestConstants(t *testing.T) {
 		}
 		if strings.Join(ids, ",") != strings.Join(c.want, ",") {
 			t.Errorf("%s: rules %v, want %v", c.name, ids, c.want)
+		}
+	}
+}
+
+func TestLuaCommentLines(t *testing.T) {
+	src := []string{
+		"--[==[",                         //0 opens level 2
+		"t[a[1]] = 1",                    //1 ]] does not close level 2
+		"local k = pkey.new()",           //2 still comment
+		"]==]",                           //3 closes
+		"local x = 1 --[[ off",           //4 code, opens a block
+		"pkey.new()",                     //5 comment
+		"]] local k = pkey.new()",        //6 code after the close
+		"--[[ note ]] local y = 2",       //7 code after a one-line block
+		"-- plain comment",               //8
+		"",                               //9 empty: not a comment
+		`local s = "--[[ not a comment"`, //10
+		"local z = 3",                    //11 code: the string above opened nothing
+	}
+	want := []bool{true, true, true, true, false, true, false, false, true, false, false, false}
+	got := commentLines("lua", src)
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("line %d %q: comment %v, want %v", i, src[i], got[i], want[i])
 		}
 	}
 }

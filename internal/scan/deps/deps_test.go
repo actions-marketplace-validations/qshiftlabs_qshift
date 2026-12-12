@@ -32,8 +32,8 @@ func TestScanCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 37 {
-		t.Errorf("read %d files, want 37", n)
+	if n != 39 {
+		t.Errorf("read %d files, want 39", n)
 	}
 	var got []string
 	for _, f := range fs {
@@ -65,6 +65,10 @@ func TestScanCorpus(t *testing.T) {
 		"gradle/gradle/libs.versions.toml:5 dep-maven-bouncycastle medium",
 		"ios/Podfile.lock:2 dep-swift-classic-only info",
 		"ios/Podfile.lock:5 dep-swift-classic-only info",
+		"lua/kong-3.9.0-0.rockspec:7 dep-luarocks-resty-openssl medium",
+		"lua/kong-3.9.0-0.rockspec:8 dep-luarocks-classic-only info",
+		"lua2/luarocks.lock:3 dep-luarocks-resty-openssl-ok ok",
+		"lua2/luarocks.lock:4 dep-luarocks-classic-only info",
 		"maven/pom.xml:9 dep-maven-bouncycastle medium",
 		"maven/pom.xml:14 dep-maven-bouncycastle-old-line medium",
 		"maven/pom.xml:19 dep-maven-bouncycastle-tls-ok ok",

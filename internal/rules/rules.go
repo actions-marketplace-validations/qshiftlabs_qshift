@@ -54,7 +54,7 @@ type Match struct {
 }
 
 // Languages are the rule languages the scanner runs; a rule for any other language would never fire.
-var Languages = []string{"python", "csharp", "javascript", "java", "go", "c", "rust", "php", "ruby", "swift", "conf", "k8s", "shell", "terraform", "solidity", "erlang", "dart"}
+var Languages = []string{"python", "csharp", "javascript", "java", "go", "c", "rust", "php", "ruby", "swift", "conf", "k8s", "shell", "terraform", "solidity", "erlang", "dart", "lua"}
 
 func knownLanguage(lang string) bool {
 	for _, l := range Languages {
@@ -78,18 +78,21 @@ type FindingSpec struct {
 	Fix            string `yaml:"fix"`
 	FixDoc         string `yaml:"fix_doc"`
 	KeySizeCapture string `yaml:"key_size_capture"`
-	// Downgrade lowers the level when the matched line also matches Pattern (for example usedforsecurity=False).
+	// Downgrade lowers the level when the matched line also matches Pattern (for example usedforsecurity=False)
+	// and, when Function is set, the function the line is in has a name that matches Function and not NotFunction.
 	Downgrade *Downgrade `yaml:"downgrade"`
 }
 
 // Downgrade is an optional level override for a recognizable safe usage.
 type Downgrade struct {
-	Pattern string `yaml:"pattern"`
-	Level   string `yaml:"level"`
-	Note    string `yaml:"note"`
+	Pattern     string `yaml:"pattern"`
+	Function    string `yaml:"function"`
+	NotFunction string `yaml:"not_function"`
+	Level       string `yaml:"level"`
+	Note        string `yaml:"note"`
 
-	re    *regexp.Regexp
-	level model.Level
+	re, fn, notFn *regexp.Regexp
+	level         model.Level
 }
 
 // Level returns the parsed severity.
@@ -98,13 +101,23 @@ func (r *Rule) Level() model.Level { return r.level }
 // Inventory reports a rule loaded by LoadInventory.
 func (r *Rule) Inventory() bool { return r.inventory }
 
-// DowngradeFor returns the lowered level and its note when the line matches the downgrade pattern.
-func (r *Rule) DowngradeFor(line string) (model.Level, string, bool) {
+// DowngradeFor returns the lowered level and its note when every condition of the downgrade holds: the line
+// matches its pattern, and funcName, the function the line is in ("" when unknown), matches its function
+// pattern and not its not_function pattern.
+func (r *Rule) DowngradeFor(line, funcName string) (model.Level, string, bool) {
 	d := r.Finding.Downgrade
-	if d == nil || !d.re.MatchString(line) {
+	if d == nil || d.re != nil && !d.re.MatchString(line) {
+		return "", "", false
+	}
+	if d.fn != nil && (funcName == "" || !d.fn.MatchString(funcName) || d.notFn != nil && d.notFn.MatchString(funcName)) {
 		return "", "", false
 	}
 	return d.level, d.Note, true
+}
+
+// DowngradeByFunction reports a downgrade that needs the name of the function a line is in.
+func (r *Rule) DowngradeByFunction() bool {
+	return r.Finding.Downgrade != nil && r.Finding.Downgrade.fn != nil
 }
 
 // macros a pattern may use; {{secret}} is a name that holds a token, secret, password, IV, OTP or CSRF
@@ -181,9 +194,29 @@ func (r *Rule) compile() error {
 		r.keySize = re
 	}
 	if d := r.Finding.Downgrade; d != nil {
-		re, err := regexp.Compile(d.Pattern)
-		if err != nil || d.Pattern == "" {
-			return fmt.Errorf("rule %s: downgrade.pattern invalid: %v", r.ID, err)
+		if d.Pattern == "" && d.Function == "" {
+			return fmt.Errorf("rule %s: downgrade needs a pattern or a function", r.ID)
+		}
+		if d.Pattern != "" {
+			re, err := regexp.Compile(d.Pattern)
+			if err != nil {
+				return fmt.Errorf("rule %s: downgrade.pattern invalid: %v", r.ID, err)
+			}
+			d.re = re
+		}
+		if d.Function != "" {
+			re, err := regexp.Compile(d.Function)
+			if err != nil {
+				return fmt.Errorf("rule %s: downgrade.function invalid: %v", r.ID, err)
+			}
+			d.fn = re
+		}
+		if d.NotFunction != "" {
+			re, err := regexp.Compile(d.NotFunction)
+			if err != nil || d.Function == "" {
+				return fmt.Errorf("rule %s: downgrade.not_function needs a valid function pattern too: %v", r.ID, err)
+			}
+			d.notFn = re
 		}
 		lvl, err := model.ParseLevel(d.Level)
 		if err != nil {
@@ -192,7 +225,7 @@ func (r *Rule) compile() error {
 		if lvl.Rank() >= r.level.Rank() {
 			return fmt.Errorf("rule %s: downgrade.level must be lower than %s", r.ID, r.level)
 		}
-		d.re, d.level = re, lvl
+		d.level = lvl
 	}
 	return nil
 }

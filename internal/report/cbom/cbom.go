@@ -368,6 +368,19 @@ func (b *builder) listed(f model.Finding) {
 		append(suiteNames(f.Snippet), tls13Suite.FindAllString(f.Snippet, -1)...))
 }
 
+// Items turns the inventory into what the JSON result lists: no code lines, only the suite names of a suite list
+func Items(inv []model.Finding) []model.InventoryItem {
+	out := make([]model.InventoryItem, 0, len(inv))
+	for _, f := range inv {
+		it := model.InventoryItem{RuleID: f.RuleID, Algorithm: f.Algorithm, Primitive: f.Primitive, KeySize: f.KeySize, Location: f.Location}
+		if f.Algorithm == suitesName {
+			it.Suites = append(suiteNames(f.Snippet), tls13Suite.FindAllString(f.Snippet, -1)...)
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 // suitesName is the name of the TLS protocol component of a cipher suite list, and the algorithm of the
 // inventory rules that read one
 const suitesName = "TLS cipher suites"
@@ -379,7 +392,9 @@ var (
 	tls13Suite   = regexp.MustCompile(`\bTLS_(AES_128_GCM_SHA256|AES_256_GCM_SHA384|CHACHA20_POLY1305_SHA256|AES_128_CCM_SHA256|AES_128_CCM_8_SHA256)\b`)
 	ianaSuite    = regexp.MustCompile(`\bTLS_[A-Z0-9]+(_[A-Z0-9]+)*_WITH_[A-Z0-9_]+\b`)
 	opensslSuite = regexp.MustCompile(`^[A-Z0-9]+(-[A-Z0-9]+)+$`)
-	suiteSplit   = regexp.MustCompile(`[\s:,"';]+`)
+	//an OpenSSL suite name names a cipher, MAC or key exchange; other dashed words on the line are not suites
+	suiteWord  = regexp.MustCompile(`AES|CHACHA20|CAMELLIA|ARIA|SEED|IDEA|SM4|DES|RC4|NULL|GCM|CCM|SHA|MD5|DHE|RSA|PSK|ECDSA|DSS|SRP|KRB5`)
+	suiteSplit = regexp.MustCompile(`[\s:,"';]+`)
 )
 
 // suiteNames lists the cipher suites a line enables: IANA names (Go) or OpenSSL names, skipping
@@ -399,7 +414,7 @@ func suiteNames(line string) []string {
 	var out []string
 	for _, tok := range suiteSplit.Split(line, -1) {
 		tok = strings.TrimPrefix(tok, "+")
-		if opensslSuite.MatchString(tok) && !containsStr(out, tok) {
+		if opensslSuite.MatchString(tok) && suiteWord.MatchString(tok) && !containsStr(out, tok) {
 			out = append(out, tok)
 		}
 	}

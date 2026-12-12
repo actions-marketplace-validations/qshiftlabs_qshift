@@ -1,0 +1,197 @@
+id: lua-rsa
+language: lua
+description: RSA key from lua-resty-openssl, luaossl, lua-openssl or lua-resty-rsa
+match:
+  requires_import:
+    - "openssl"
+    - "resty.rsa"
+  patterns:
+    - '\bpkey\.new\s*\(\s*\{\s*(type\s*=\s*[''"]RSA(-PSS)?[''"]|bits\s*=)'
+    - '\bpkey\.new\s*\(\s*[''"]rsa[''"]'
+    - '^\s*type\s*=\s*[''"]RSA(-PSS)?[''"]\s*,?\s*$'
+    - '\b\w*rsa[.:]generate_rsa_keys\s*\('
+    - '\b\w*rsa:new\s*\(\s*\{'
+finding:
+  algorithm: RSA
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87 (signatures), ML-KEM-1024 (key establishment)."
+  fix: "lua-resty-openssl with OpenSSL 3.5 makes ML-DSA and ML-KEM keys: pkey.new({ type = \"ML-DSA-87\" }) or { type = \"ML-KEM-1024\" }; plan the move per use."
+  key_size_capture: '(?:bits\s*=\s*|generate_rsa_keys\s*\(\s*(?:\w+\s*,\s*)?|[''"]rsa[''"]\s*,\s*)(\d+)'
+---
+id: lua-rsa-default
+language: lua
+description: RSA key made by pkey.new() without a type (the default of lua-resty-openssl and luaossl)
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '\bpkey\.new\s*\(\s*(\{\s*\})?\s*\)'
+finding:
+  algorithm: RSA
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. pkey.new() with no type makes an RSA key (2048 bits in lua-resty-openssl, 1024 in luaossl)."
+  fix: "lua-resty-openssl with OpenSSL 3.5 makes ML-DSA and ML-KEM keys: pkey.new({ type = \"ML-DSA-87\" }) or { type = \"ML-KEM-1024\" }; plan the move per use."
+---
+id: lua-ec-ecx
+language: lua
+description: EC, Ed25519, X25519, Ed448, X448 or SM2 key from lua-resty-openssl, luaossl or lua-openssl
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '\bpkey\.new\s*\(\s*\{[^}]*type\s*=\s*[''"](EC|ED25519|X25519|ED448|X448|SM2)[''"]'
+    - '\bpkey\.new\s*\(\s*[''"](ec|ed25519|x25519|ed448|x448|sm2)[''"]'
+    - '^\s*type\s*=\s*[''"](EC|ED25519|X25519|ED448|X448|SM2)[''"]\s*,?\s*$'
+finding:
+  algorithm: ECC (ECDSA/ECDH/EdDSA)
+  primitive: signature-or-key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87 (signatures), ML-KEM-1024 (key establishment). An EC key without a curve gets prime192v1 in lua-resty-openssl."
+  fix: "lua-resty-openssl with OpenSSL 3.5 makes ML-DSA and ML-KEM keys: pkey.new({ type = \"ML-DSA-87\" }) or { type = \"ML-KEM-1024\" }."
+---
+id: lua-dh-dsa
+language: lua
+description: DH or DSA key from lua-resty-openssl, luaossl or lua-openssl
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '\bpkey\.new\s*\(\s*\{[^}]*type\s*=\s*[''"](DH|DSA)[''"]'
+    - '\bpkey\.new\s*\(\s*[''"](dh|dsa)[''"]'
+    - '^\s*type\s*=\s*[''"](DH|DSA)[''"]\s*,?\s*$'
+finding:
+  algorithm: DH/DSA
+  primitive: key-agreement-or-signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable, and DSA is no longer approved for new signatures. CNSA 2.0: ML-KEM-1024 and ML-DSA-87."
+  fix: "Use ML-KEM-1024 for key establishment and ML-DSA-87 for signatures (lua-resty-openssl with OpenSSL 3.5)."
+  key_size_capture: '(?:bits\s*=\s*|[''"](?:dh|dsa)[''"]\s*,\s*)(\d+)'
+---
+id: lua-weak-hash
+language: lua
+description: MD5, MD4 or SHA-1 from ngx, lua-resty-string, lua-resty-openssl, luaossl, lua-openssl or LÖVE
+match:
+  patterns:
+    - '(=\s*ngx\.(md5|md5_bin|sha1_bin)\s*($|[,;)]|--)|\bngx\.(md5|md5_bin|sha1_bin)\s*\()'
+    - '\brequire\s*\(?\s*[''"]resty\.(md5|sha1)[''"]'
+    - '\bdigest\.(new|get|digest)\s*\(\s*[''"](md4|md5|sha1|SHA1|MD5)[''"]'
+    - '\blove\.data\.hash\s*\(\s*[''"](md5|sha1)[''"]'
+    #OpenSSL called through the LuaJIT FFI (lua-resty-string's own resty.md5 and resty.sha1)
+    - '\bC\.(MD5_Init|MD5|SHA1_Init|SHA1|EVP_md5|EVP_sha1)\s*\('
+finding:
+  algorithm: MD5/SHA-1
+  primitive: hash
+  level: high
+  confidence: medium
+  cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
+  fix: "Use SHA-384 or SHA-512 (resty.sha512, digest.new(\"sha384\")). If it is only a cache key or ID, suppress it with a reason (-- qshift:ignore lua-weak-hash cache key)."
+  downgrade:
+    pattern: '(?i)(\bscript_?sha\b|_script_sha\b|\bsha1_bin\s*\(\s*\w*script\w*\s*\)|evalsha)'
+    level: info
+    note: "Redis script id: EVALSHA needs the SHA-1 of the script, not a security use."
+---
+id: lua-weak-cipher
+language: lua
+description: DES, 3DES, RC4, Blowfish or CAST5 from lua-resty-openssl, luaossl or lua-openssl
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '\bcipher\.(new|get|encrypt|decrypt)\s*\(\s*[''"](des|des3|des-[\w-]+|rc4[\w-]*|bf[\w-]*|blowfish|cast5[\w-]*|rc2[\w-]*)[''"]'
+finding:
+  algorithm: DES/3DES/RC4/Blowfish
+  primitive: cipher
+  level: high
+  confidence: high
+  cnsa2: "Broken or deprecated cipher. CNSA 2.0 cipher: AES-256."
+  fix: "Use aes-256-gcm."
+---
+id: lua-aes-128
+language: lua
+description: AES-128 from lua-resty-string (aes.cipher() defaults to 128-bit CBC) or lua-resty-openssl
+match:
+  patterns:
+    - '\baes\.cipher\s*\(\s*(128\b|\))'
+    - '\bcipher\.(new|get)\s*\(\s*[''"]aes-?128[\w-]*[''"]'
+finding:
+  algorithm: AES-128
+  primitive: block-cipher
+  level: medium
+  confidence: high
+  cnsa2: "Not a CNSA 2.0 key size. CNSA 2.0 cipher: AES-256."
+  fix: "Use aes.cipher(256, \"gcm\") or cipher.new(\"aes-256-gcm\")."
+---
+id: lua-resty-aes-md5-kdf
+language: lua
+description: resty.aes key made from the key string with one round of MD5 (its default without an iv table)
+match:
+  requires_import:
+    - "resty.aes"
+  patterns:
+    - '\b\w*aes:new\s*\('
+  not_patterns:
+    - '\{\s*iv\s*='
+    - '\baes\.hash\.sha(224|256|384|512)\b'
+    - '\bhash\.sha(224|256|384|512)\b'
+  block: true
+finding:
+  algorithm: MD5 (key derivation)
+  primitive: kdf
+  level: high
+  confidence: medium
+  cnsa2: "Without an iv table resty.aes runs the key through one round of MD5 (EVP_BytesToKey) and uses AES-128-CBC unless a cipher is given: a weak key derivation."
+  fix: "Pass a random 32-byte key and its iv directly: aes:new(key, nil, aes.cipher(256, \"gcm\"), { iv = iv }); derive keys from passwords with PBKDF2 or scrypt (resty.openssl.kdf)."
+---
+id: lua-pq-below-cnsa2
+language: lua
+description: ML-KEM-512/768 or ML-DSA-44/65 key from lua-resty-openssl
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '[''"](ML-KEM-512|ML-KEM-768|ML-DSA-44|ML-DSA-65|X25519MLKEM768|SecP256r1MLKEM768)[''"]'
+finding:
+  algorithm: ML-KEM-768/ML-DSA-65
+  primitive: kem-or-signature
+  level: medium
+  confidence: medium
+  cnsa2: "Post-quantum, but not the CNSA 2.0 parameter set (ML-KEM-1024, ML-DSA-87)."
+  fix: "Use ML-KEM-1024 / ML-DSA-87 for National Security Systems."
+---
+id: lua-pq-cnsa2
+language: lua
+description: ML-KEM-1024 or ML-DSA-87 key from lua-resty-openssl
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '[''"](ML-KEM-1024|ML-DSA-87|SecP384r1MLKEM1024)[''"]'
+finding:
+  algorithm: ML-KEM-1024/ML-DSA-87
+  primitive: kem-or-signature
+  level: ok
+  confidence: medium
+  cnsa2: "CNSA 2.0 parameter set."
+  fix: "None needed."
+---
+id: lua-ffi-openssl-classic
+language: lua
+description: RSA, EC, DSA or DH keys made by calling OpenSSL through the LuaJIT FFI (lua-resty-rsa and similar)
+match:
+  requires_import:
+    - "ffi"
+  patterns:
+    - '\bC\.(RSA_generate_key_ex|RSA_generate_key|EC_KEY_new_by_curve_name|EC_KEY_generate_key|DSA_generate_parameters_ex|DSA_generate_key|DH_generate_parameters_ex|DH_generate_key)\s*\('
+finding:
+  algorithm: RSA/ECC/DH (OpenSSL)
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87 (signatures), ML-KEM-1024 (key establishment)."
+  fix: "With OpenSSL 3.5, make ML-DSA-87 or ML-KEM-1024 keys through EVP_PKEY (lua-resty-openssl pkey.new({ type = \"ML-DSA-87\" }))."

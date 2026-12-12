@@ -291,3 +291,25 @@
   problem: "This library has only classic public-key algorithms (RSA, ECC, secp256k1), no ML-KEM or ML-DSA."
   cnsa2: "Plan the move to ML-KEM-1024 and ML-DSA-87 in another library."
   fix: "Use swift-crypto 4.0.0+ or CryptoKit (MLKEM768, MLKEM1024, ML-DSA, X-Wing) for post-quantum keys."
+
+# Lua (LuaRocks): lua-resty-openssl makes ML-KEM, ML-DSA and SLH-DSA keys with OpenSSL 3.5 from 1.9.0 (commit 38f6e6c
+# "support post-quantum key operations", 2026-08-12, checked 2026-12-12).
+- id: dep-luarocks-resty-openssl
+  ecosystems: [luarocks]
+  names: [lua-resty-openssl]
+  imports: [resty.openssl]
+  below: "1.9.0"
+  level: medium
+  problem: "have no ML-KEM or ML-DSA keys"
+  good: "Makes ML-KEM and ML-DSA keys with OpenSSL 3.5: pkey.new({ type = \"ML-KEM-1024\" }) or { type = \"ML-DSA-87\" }."
+  cnsa2: "Migration to ML-KEM-1024 and ML-DSA-87 needs a version with post-quantum keys."
+  fix: "Use lua-resty-openssl 1.9.0 or later with OpenSSL 3.5."
+
+- id: dep-luarocks-classic-only
+  ecosystems: [luarocks]
+  names: [lua-resty-rsa, lua-resty-jwt, api7-lua-resty-jwt]
+  imports: [resty.rsa, resty.jwt]
+  level: info
+  problem: "This library has only classic public-key algorithms (RSA, ECDSA), no ML-KEM or ML-DSA."
+  cnsa2: "Plan the move to ML-KEM-1024 and ML-DSA-87 in another library."
+  fix: "lua-resty-openssl 1.9.0+ with OpenSSL 3.5 makes ML-KEM and ML-DSA keys; keep JWT algorithms configurable until JOSE has ML-DSA."

@@ -91,12 +91,12 @@ var extLang = map[string]string{
 	".ex":   "erlang",
 	".exs":  "erlang",
 	".dart": "dart",
+	".lua":  "lua",
 }
 
 // otherLang names code files of languages without rules, so a scan can say what it could not read.
 // Only extensions that are clearly program code; .m (Objective-C or MATLAB) and .v (Verilog or V) are left out.
 var otherLang = map[string]string{
-	".lua":   "Lua",
 	".pl":    "Perl",
 	".pm":    "Perl",
 	".hs":    "Haskell",
@@ -168,7 +168,7 @@ var langNames = map[string]string{
 	"python": "Python", "csharp": "C#", "javascript": "JavaScript", "java": "Java", "go": "Go", "c": "C/C++",
 	"rust": "Rust", "php": "PHP", "ruby": "Ruby", "swift": "Swift", ConfLanguage: "Server config", K8sLanguage: "Kubernetes",
 	ShellLanguage: "Shell", "terraform": "Terraform", "solidity": "Solidity", "erlang": "Erlang",
-	"dart": "Dart",
+	"dart": "Dart", "lua": "Lua",
 }
 
 // DisplayLanguage names the language of a scanned file: TypeScript and Kotlin apart from the rule
@@ -294,6 +294,7 @@ var lineComment = map[string][]string{
 	"solidity":    {"//", "/*"},
 	"erlang":      {"%"},
 	"dart":        {"//", "/*"},
+	"lua":         {"--"},
 	//Elixir files take the erlang rules but comment with #; % starts a map there (%{...}), iex> lines are doc examples
 	elixirComments: {"#", "iex>", "...>"},
 }
@@ -328,6 +329,8 @@ var testFileSuffixes = []string{
 	//Common Test suites, EUnit modules and ExUnit files
 	"_suite.erl", "_tests.erl", "_test.erl", "_test.exs",
 	"_test.dart",
+	//busted specs
+	"_spec.lua", "_test.lua",
 }
 
 // Test class suffixes matched case-sensitively: FooTest.java is a test, Latest.java and Init.java are not.
@@ -367,6 +370,8 @@ var shellTestName = regexp.MustCompile(`(^|[-_.])tests?([-_.]|$)`)
 var TestDirs = []string{"test*", "__tests__", "fixtures", "__fixtures__", "regress", "regression", "regressions",
 	"*tests", "*-test", "*_test", "*.test",
 	"examples", "_examples", "samples",
+	//Perl and OpenResty Test::Nginx tests
+	"t",
 	//known-answer test data of crypto libraries: vectors, cryptography_vectors, test_vectors
 	"vectors", "*vectors",
 	//fuzz targets and their seed inputs: fuzz, oss-fuzz, fuzz_targets, corpus
@@ -400,7 +405,26 @@ func IsTestPath(rel string) bool {
 			}
 		}
 	}
-	return IsTestFile(parts[len(parts)-1])
+	return IsTestSource(rel)
+}
+
+// specLangs keep their tests in spec/ (RSpec, busted, Jasmine); in Go or Java a spec folder is often real code
+var specLangs = map[string]bool{"ruby": true, "lua": true, "javascript": true}
+
+// IsTestSource reports whether a source file is a test by its name, or a Ruby, Lua or JavaScript file in spec/
+func IsTestSource(rel string) bool {
+	parts := strings.Split(rel, "/")
+	if IsTestFile(parts[len(parts)-1]) {
+		return true
+	}
+	if specLangs[LanguageOf(rel)] {
+		for _, d := range parts[:len(parts)-1] {
+			if d = strings.ToLower(d); d == "spec" || d == "specs" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 const (
@@ -469,7 +493,7 @@ func ScanFiles(list []walk.File, set *rules.Set, opts Options) ([]model.Finding,
 				scripts[f.Rel] = lang
 			}
 		}
-		if lang == "" || hasIgnoredSuffix(name) || (!opts.NoDefaultIgnores && !opts.Tests && IsTestFile(name)) || len(set.ForLanguage(lang)) == 0 {
+		if lang == "" || hasIgnoredSuffix(name) || (!opts.NoDefaultIgnores && !opts.Tests && IsTestSource(f.Rel)) || len(set.ForLanguage(lang)) == 0 {
 			continue
 		}
 		wanted = append(wanted, f)
@@ -656,7 +680,11 @@ func ScanFile(rel, lang string, content []byte, rs []*rules.Rule) []model.Findin
 				f.Level = model.LevelHigh
 				f.Description += fmt.Sprintf(" (%d bits: weak today)", f.KeySize)
 			}
-			if lvl, note, ok := r.DowngradeFor(text); ok {
+			fn := ""
+			if r.DowngradeByFunction() {
+				fn = enclosingFunc(lines, i, lang)
+			}
+			if lvl, note, ok := r.DowngradeFor(text, fn); ok {
 				f.Level = lvl
 				f.Description += " (" + note + ")"
 			}
@@ -767,10 +795,12 @@ func commentLines(lang string, lines []string) []bool {
 	for _, p := range lineComment[lang] {
 		blocks = blocks || p == "/*"
 	}
-	inBlock := false
+	inBlock, luaClose := false, ""
 	for i, line := range lines {
 		t := strings.TrimSpace(line)
 		switch {
+		case lang == "lua":
+			out[i], luaClose = luaCommentLine(t, luaClose)
 		case inBlock:
 			out[i] = true
 			inBlock = !strings.Contains(t, "*/")
@@ -785,6 +815,80 @@ func commentLines(lang string, lines []string) []bool {
 		}
 	}
 	return out
+}
+
+// funcHeaders find the name of the function a line is in; end marks a line that closes a top-level
+// function, so a match after it and before the next header is outside any function
+var funcHeaders = map[string]struct{ header, end *regexp.Regexp }{
+	"go": {regexp.MustCompile(`^func\s*(?:\([^)]*\)\s*)?(\w+)`), regexp.MustCompile(`^\}`)},
+}
+
+// enclosingFunc returns the name of the function line i is in, "" when unknown or outside one
+func enclosingFunc(lines []string, i int, lang string) string {
+	h, ok := funcHeaders[lang]
+	if !ok {
+		return ""
+	}
+	for j := i; j >= 0; j-- {
+		if m := h.header.FindStringSubmatch(lines[j]); m != nil {
+			return m[1]
+		}
+		if j < i && h.end.MatchString(lines[j]) {
+			return ""
+		}
+	}
+	return ""
+}
+
+// luaOpen matches the start of a Lua block comment: --[[ or --[==[, closed by ]] or ]==] of the same level
+var luaOpen = regexp.MustCompile(`^\[(=*)\[`)
+
+// luaCommentLine reports whether a trimmed Lua line is all comment, given the close string of a block
+// comment still open before it ("" when none), and returns the close string still open after it
+func luaCommentLine(t, open string) (bool, string) {
+	code, comment := false, open != ""
+	for {
+		if open != "" {
+			comment = true
+			j := strings.Index(t, open)
+			if j < 0 {
+				return !code, open
+			}
+			t, open = strings.TrimSpace(t[j+len(open):]), ""
+			continue
+		}
+		k := luaDashes(t)
+		if k < 0 {
+			return comment && !code && t == "", ""
+		}
+		code = code || strings.TrimSpace(t[:k]) != ""
+		m := luaOpen.FindStringSubmatch(t[k+2:])
+		if m == nil {
+			return !code, ""
+		}
+		open = "]" + m[1] + "]"
+		t = t[k+2+len(m[0]):]
+	}
+}
+
+// luaDashes returns the index of the first -- outside a quoted string, -1 when none
+func luaDashes(t string) int {
+	var q byte
+	for i := 0; i < len(t); i++ {
+		switch c := t[i]; {
+		case q != 0:
+			if c == '\\' {
+				i++
+			} else if c == q {
+				q = 0
+			}
+		case c == '"' || c == '\'':
+			q = c
+		case c == '-' && i+1 < len(t) && t[i+1] == '-':
+			return i
+		}
+	}
+	return -1
 }
 
 // opensBlock reports a code line that starts a /* comment it does not close, outside "strings"

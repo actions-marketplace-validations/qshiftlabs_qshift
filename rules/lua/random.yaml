@@ -1,0 +1,31 @@
+id: lua-insecure-random-secret
+language: lua
+description: Key, token, password or IV made with math.random or resty.random.bytes(n, false)
+match:
+  patterns:
+    - '{{secret}}\s*=[^=][^-]*?(?:\bmath\.random\b|\brandom\.bytes\s*\(\s*[^,)]+,\s*false\s*\))'
+  not_patterns:
+    - '{{not_secret}}'
+finding:
+  algorithm: Non-cryptographic RNG
+  primitive: drbg
+  level: high
+  confidence: medium
+  cnsa2: 'Keys, tokens, passwords and IVs need a cryptographically secure random generator. This one is predictable: whoever sees a few outputs or guesses the seed can work out the value, whatever algorithm uses it later.'
+  fix: 'Use resty.random.bytes(32) (strong by default) or resty.openssl.rand.bytes(32).'
+---
+id: lua-insecure-random-nonce
+language: lua
+description: Salt or nonce made with math.random or resty.random.bytes(n, false)
+match:
+  patterns:
+    - '{{nonce}}\s*=[^=][^-]*?(?:\bmath\.random\b|\brandom\.bytes\s*\(\s*[^,)]+,\s*false\s*\))'
+  not_patterns:
+    - '{{not_secret}}'
+finding:
+  algorithm: Non-cryptographic RNG
+  primitive: drbg
+  level: info
+  confidence: low
+  cnsa2: 'A salt or nonce from a predictable generator is fine when it only has to be unique (a request id, a cache key). When it must be unpredictable (a nonce in a signature, a cipher or a login flow, a salt that protects passwords), use a secure generator.'
+  fix: 'Use resty.random.bytes(32) (strong by default) or resty.openssl.rand.bytes(32).'

@@ -1,0 +1,93 @@
+#inventory rules: cryptography that is fine to keep, listed in the CBOM only (rules.LoadInventory)
+id: inv-lua-hash
+language: lua
+description: SHA-2 or SHA-3 hash from ngx, lua-resty-string, lua-resty-openssl, luaossl or lua-openssl
+match:
+  patterns:
+    - '(=\s*ngx\.sha256_bin\s*($|[,;)]|--)|\bngx\.sha256_bin\s*\()'
+    - '\brequire\s*\(?\s*[''"]resty\.sha(224|256|384|512)[''"]'
+    - '\bdigest\.(new|get|digest)\s*\(\s*[''"](sha224|sha256|sha384|sha512|sha3-256|sha3-384|sha3-512|SHA256|SHA384|SHA512)[''"]'
+finding:
+  algorithm: SHA-2/SHA-3
+  primitive: hash
+---
+id: inv-lua-hmac
+language: lua
+description: HMAC from ngx, lua-resty-openssl, luaossl or lua-openssl
+match:
+  patterns:
+    - '(=\s*ngx\.hmac_sha1\s*($|[,;)]|--)|\bngx\.hmac_sha1\s*\()'
+    - '\bmac\.new\s*\([^)]*[''"]HMAC[''"]'
+    - '\bhmac\.(new|hmac|digest)\s*\('
+finding:
+  algorithm: HMAC
+  primitive: mac
+---
+id: inv-lua-aes
+language: lua
+description: AES-256 from lua-resty-string or lua-resty-openssl
+match:
+  patterns:
+    - '\baes\.cipher\s*\(\s*256\b'
+    - '\bcipher\.(new|get)\s*\(\s*[''"]aes-?256[\w-]*[''"]'
+finding:
+  algorithm: AES
+  primitive: block-cipher
+---
+id: inv-lua-chacha20-poly1305
+language: lua
+description: ChaCha20-Poly1305 from lua-resty-openssl, luaossl or lua-openssl
+match:
+  patterns:
+    - '\bcipher\.(new|get)\s*\(\s*[''"]chacha20-poly1305[''"]'
+finding:
+  algorithm: ChaCha20-Poly1305
+  primitive: ae
+---
+id: inv-lua-pbkdf2
+language: lua
+description: PBKDF2 from lua-resty-openssl kdf.derive
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '\btype\s*=\s*[''"](PBKDF2)[''"]'
+finding:
+  algorithm: PBKDF2
+  primitive: kdf
+---
+id: inv-lua-scrypt
+language: lua
+description: scrypt from lua-resty-openssl kdf.derive
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '\btype\s*=\s*[''"](SCRYPT|scrypt)[''"]'
+finding:
+  algorithm: scrypt
+  primitive: kdf
+---
+id: inv-lua-argon2
+language: lua
+description: Argon2 from lua-resty-openssl kdf.derive
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '\btype\s*=\s*[''"](ARGON2ID|ARGON2I|ARGON2D)[''"]'
+finding:
+  algorithm: Argon2
+  primitive: kdf
+---
+id: inv-lua-hkdf
+language: lua
+description: HKDF from lua-resty-openssl kdf.derive
+match:
+  requires_import:
+    - "openssl"
+  patterns:
+    - '\btype\s*=\s*[''"](HKDF)[''"]'
+finding:
+  algorithm: HKDF
+  primitive: kdf

@@ -35,6 +35,10 @@ else
     false) cfg+=(--no-snippets) ;;
     true) cfg+=(--no-snippets=false) ;;
   esac
+  # the website's CBOM also lists the fine crypto; an older qshift (input version) has no --inventory
+  if [ "${INPUT_UPLOAD:-}" = "true" ] && [[ "$("$bin" scan --help 2>&1 || true)" == *-inventory* ]]; then
+    cfg+=(--inventory)
+  fi
   "$bin" scan "$path" "${common[@]}" ${cfg[@]+"${cfg[@]}"} --link-base "${LINK_BASE:-}$prefix" ${extra[@]+"${extra[@]}"}
   code=$?
 fi

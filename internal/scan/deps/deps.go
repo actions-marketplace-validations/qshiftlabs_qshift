@@ -189,6 +189,10 @@ func parserFor(rel string) parser {
 		return parseMixExs
 	case lower == "rebar.config":
 		return parseRebarConfig
+	case strings.HasSuffix(lower, ".rockspec"):
+		return parseRockspec
+	case lower == "luarocks.lock":
+		return parseLuarocksLock
 	case lower == "pubspec.lock":
 		return parsePubspecLock
 	case lower == "pubspec.yaml":
@@ -455,7 +459,7 @@ func normName(eco, name string) string {
 // purl builds a package URL for exact versions (and without version for ranges)
 func purl(d dep) string {
 	typ := map[string]string{"pypi": "pypi", "npm": "npm", "maven": "maven", "nuget": "nuget", "golang": "golang",
-		"cargo": "cargo", "composer": "composer", "conan": "conan", "hex": "hex", "pub": "pub", "rubygems": "gem", "cocoapods": "cocoapods"}[d.eco]
+		"cargo": "cargo", "composer": "composer", "conan": "conan", "hex": "hex", "pub": "pub", "rubygems": "gem", "cocoapods": "cocoapods", "luarocks": "luarocks"}[d.eco]
 	if typ == "" {
 		return ""
 	}

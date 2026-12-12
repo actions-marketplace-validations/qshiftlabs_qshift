@@ -32,6 +32,8 @@ var usageLangs = map[string]struct {
 	//Erlang calls a module (jose_jwk:sign), Elixir aliases or calls one (JOSE.JWK, Joken.Signer)
 	"hex": {[]string{".erl", ".hrl", ".ex", ".exs"}, `(?:^|[^\w.:])(?:%s)`},
 	"pub": {[]string{".dart"}, `(?:%s)`},
+	//require "resty.openssl.pkey", require("resty.jwt")
+	"luarocks": {[]string{".lua"}, `(?:^|[^\w.:])require[ \t(]*['"](?:%s)['".]`},
 	//require "jwt", require "json/jwt"
 	"rubygems":  {[]string{".rb"}, `(?m)^[ \t]*require[ \t(]*['"](?:%s)['"/]`},
 	"swift":     {[]string{".swift"}, `(?m)^[ \t]*(?:@testable[ \t]+|@_implementationOnly[ \t]+)?import[ \t]+(?:%s)\b`},
