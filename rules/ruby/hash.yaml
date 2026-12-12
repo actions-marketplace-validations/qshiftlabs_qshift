@@ -28,4 +28,11 @@ finding:
   level: high
   confidence: medium
   cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
-  fix: "Use Digest::SHA384 / Digest::SHA512 or OpenSSL::Digest.new(\"SHA384\"). If it is only a cache key or ETag, suppress it with a reason (# qshift:ignore ruby-weak-hash etag)."
+  fix: "Use Digest::SHA384 / Digest::SHA512 or OpenSSL::Digest.new(\"SHA384\"). If it is only a non-security id or checksum, suppress it with a reason (# qshift:ignore ruby-weak-hash checksum)."
+  #a cache key, cache buster or ETag on the line, or the hash cut to a few characters or taken modulo a
+  #number (avatar colors, shard numbers, short names); never on a line about a token, secret or signature
+  downgrade:
+    pattern: '(?i)(\bcache_?key|cache_?bust|\betag\b|\[0\.\.\.?\d{1,2}\]|\.to_i\(16\)\s*%|\bunpack1?\([^)]*\)\s*>>)'
+    not_pattern: '(?i)(token|secret|passw|sign|verif|hmac|auth|key_generator)'
+    level: info
+    note: "used as an id, cache key or checksum here, not for security: shown, not graded"

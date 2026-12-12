@@ -79,7 +79,8 @@ type FindingSpec struct {
 	FixDoc         string `yaml:"fix_doc"`
 	KeySizeCapture string `yaml:"key_size_capture"`
 	// Downgrade lowers the level when the matched line also matches Pattern (for example usedforsecurity=False)
-	// and, when Function is set, the function the line is in has a name that matches Function and not NotFunction.
+	// and not NotPattern, and, when Function is set, the function the line is in has a name that matches Function and
+	// not NotFunction.
 	Downgrade *Downgrade `yaml:"downgrade"`
 }
 
@@ -88,11 +89,12 @@ type Downgrade struct {
 	Pattern     string `yaml:"pattern"`
 	Function    string `yaml:"function"`
 	NotFunction string `yaml:"not_function"`
+	NotPattern  string `yaml:"not_pattern"`
 	Level       string `yaml:"level"`
 	Note        string `yaml:"note"`
 
-	re, fn, notFn *regexp.Regexp
-	level         model.Level
+	re, notRe, fn, notFn *regexp.Regexp
+	level                model.Level
 }
 
 // Level returns the parsed severity.
@@ -102,11 +104,11 @@ func (r *Rule) Level() model.Level { return r.level }
 func (r *Rule) Inventory() bool { return r.inventory }
 
 // DowngradeFor returns the lowered level and its note when every condition of the downgrade holds: the line
-// matches its pattern, and funcName, the function the line is in ("" when unknown), matches its function
+// matches its pattern and not its not_pattern, and funcName, the function the line is in ("" when unknown), matches its function
 // pattern and not its not_function pattern.
 func (r *Rule) DowngradeFor(line, funcName string) (model.Level, string, bool) {
 	d := r.Finding.Downgrade
-	if d == nil || d.re != nil && !d.re.MatchString(line) {
+	if d == nil || d.re != nil && !d.re.MatchString(line) || d.notRe != nil && d.notRe.MatchString(line) {
 		return "", "", false
 	}
 	if d.fn != nil && (funcName == "" || !d.fn.MatchString(funcName) || d.notFn != nil && d.notFn.MatchString(funcName)) {
@@ -203,6 +205,13 @@ func (r *Rule) compile() error {
 				return fmt.Errorf("rule %s: downgrade.pattern invalid: %v", r.ID, err)
 			}
 			d.re = re
+		}
+		if d.NotPattern != "" {
+			re, err := regexp.Compile(d.NotPattern)
+			if err != nil || d.Pattern == "" {
+				return fmt.Errorf("rule %s: downgrade.not_pattern needs a valid pattern too: %v", r.ID, err)
+			}
+			d.notRe = re
 		}
 		if d.Function != "" {
 			re, err := regexp.Compile(d.Function)

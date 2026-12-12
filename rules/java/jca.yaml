@@ -81,6 +81,12 @@ finding:
   confidence: high
   cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
   fix: "Use MessageDigest.getInstance(\"SHA-384\") or \"SHA-512\"."
+  #a certificate fingerprint (hash of getEncoded()), a thumbprint or a hash cut to a few characters; never on a line about a token, secret or signature
+  downgrade:
+    pattern: '(\.digest\(\s*\w+\.getEncoded\(\)\s*\)|(?i:\b(thumbprint|fingerprint)\b)|\.substring\(\s*0\s*,\s*\d{1,2}\s*\))'
+    not_pattern: '(?i)(token|secret|passw|sign|verif|hmac|auth)'
+    level: info
+    note: "used as a certificate fingerprint or short id here, not for security: shown, not graded"
 ---
 id: java-guava-weak-hash
 language: java
@@ -114,6 +120,12 @@ finding:
   confidence: high
   cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
   fix: "Use DigestUtils.sha384Hex / sha512Hex (or getSha384Digest / getSha512Digest)."
+  #a hash cut to a few characters (short names) or a certificate fingerprint; never on a line about a token, secret or signature
+  downgrade:
+    pattern: '(\.digest\(\s*\w+\.getEncoded\(\)\s*\)|(?i:\b(thumbprint|fingerprint)\b)|\.substring\(\s*0\s*,\s*\d{1,2}\s*\))'
+    not_pattern: '(?i)(token|secret|passw|sign|verif|hmac|auth)'
+    level: info
+    note: "used as a certificate fingerprint or short id here, not for security: shown, not graded"
 ---
 id: java-xmldsig-weak
 language: java

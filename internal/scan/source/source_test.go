@@ -771,6 +771,8 @@ var ruleCases = []ruleCase{
 	{"ruby random rand method not kernel", "a.rb", "ruby", "token = SecureRandom.rand(10)\n", nil, ""},
 	{"ruby rand salt note", "a.rb", "ruby", "salt = rand(1000000).to_s\n", []string{"ruby-insecure-random-nonce"}, ""},
 	{"c rand salt note", "a.c", "c", "const unsigned salt = rand();\n", []string{"c-insecure-random-nonce"}, ""},
+	{"c gcrypt own enum", "gcrypt.h", "c", "/* gcrypt.h */\nenum gcry_md_algos {\n    GCRY_MD_MD5     = 1,\n    GCRY_PK_RSA   = 1,      /* RSA */\n    GCRY_CIPHER_DES         = 302,  /* single DES */\n  };\n", nil, ""},
+	{"c gcrypt md5 use", "a.c", "c", "#include <gcrypt.h>\ngcry_md_open(&h, GCRY_MD_MD5, 0);\n", []string{"c-gcrypt-weak-hash"}, model.LevelHigh},
 	{"shell random nonce note", "a.sh", "shell", "NONCE=$RANDOM$RANDOM\n", []string{"shell-insecure-random-nonce"}, ""},
 	{"py random dice", "a.py", "python", "import random\ndice = random.randint(1, 6)\n", nil, ""},
 	{"py random key length", "a.py", "python", "import random\nkey_len = random.randint(16, 32)\n", nil, ""},
@@ -854,7 +856,7 @@ var ruleCases = []ruleCase{
 	{"c wolfssl kyber1024", "a.c", "c", "#include <wolfssl/ssl.h>\nwolfSSL_UseKeyShare(ssl, KYBER1024);\n", []string{"c-wolfssl-kyber"}, model.LevelMedium},
 	{"rust oqs kyber", "a.rs", "rust", "use oqs::kem;\nlet k = kem::Kem::new(kem::Algorithm::Kyber1024)?;\n", []string{"rust-oqs-kyber"}, model.LevelMedium},
 	{"php md5", "a.php", "php", "<?php\n$etag = md5($body);\n", []string{"php-weak-hash"}, model.LevelHigh},
-	{"ruby md5", "a.rb", "ruby", "require 'digest'\netag = Digest::MD5.hexdigest(body)\n", []string{"ruby-weak-hash"}, model.LevelHigh},
+	{"ruby md5 etag", "a.rb", "ruby", "require 'digest'\netag = Digest::MD5.hexdigest(body)\n", []string{"ruby-weak-hash"}, "info"},
 
 	//c
 	{"c capi rsa", "a.c", "c", "#include <wincrypt.h>\nCryptGenKey(h, CALG_RSA_KEYX, 0, &k);\n", []string{"c-capi-classic"}, model.LevelCritical},
@@ -966,6 +968,10 @@ var ruleCases = []ruleCase{
 
 	//java
 	{"java javadoc", "A.java", "java", "import java.security.*;\n/**\n * Older releases used MessageDigest.getInstance(\"MD5\") here.\n */\nclass A {}\n", nil, ""},
+	{"java certificate thumbprint", "A.java", "java", "import java.security.*;\nthis.thumbprint = MessageDigest.getInstance(\"SHA-1\").digest(cert.getEncoded());\n", []string{"java-weak-hash"}, "info"},
+	{"java short name", "A.java", "java", "import org.apache.commons.codec.digest.DigestUtils;\nString s = DigestUtils.sha1Hex(name).substring(0, 8);\n", []string{"java-commons-codec-weak-hash"}, "info"},
+	{"java fingerprint for a signature", "A.java", "java", "import java.security.*;\nbyte[] signFingerprint = MessageDigest.getInstance(\"SHA-1\").digest(cert.getEncoded());\n", []string{"java-weak-hash"}, "high"},
+	{"java plain sha1", "A.java", "java", "import java.security.*;\nbyte[] h = MessageDigest.getInstance(\"SHA-1\").digest(data);\n", []string{"java-weak-hash"}, "high"},
 
 	//javascript
 	{"js elliptic", "a.js", "javascript", "const EC = require('elliptic').ec;\nconst ec = new EC('secp256k1');\n", []string{"js-elliptic"}, model.LevelCritical},
@@ -984,6 +990,10 @@ var ruleCases = []ruleCase{
 
 	//ruby
 	{"ruby dh", "a.rb", "ruby", "require 'openssl'\ndh = OpenSSL::PKey::DH.new(2048)\n", []string{"ruby-openssl-dh-dsa"}, model.LevelCritical},
+	{"ruby avatar color", "a.rb", "ruby", "require 'digest'\nDigest::MD5.hexdigest(username)[0...15].to_i(16) % COLORS.length\n", []string{"ruby-weak-hash"}, "info"},
+	{"ruby cache key", "a.rb", "ruby", "require 'digest'\n@@cache_key = Digest::SHA1.hexdigest(cache_key + name)[0..10]\n", []string{"ruby-weak-hash"}, "info"},
+	{"ruby short hash of a token", "a.rb", "ruby", "require 'digest'\nid = Digest::SHA1.hexdigest(api_token)[0..10]\n", []string{"ruby-weak-hash"}, "high"},
+	{"ruby plain sha1", "a.rb", "ruby", "require 'digest'\nsha = Digest::SHA1.hexdigest(url)\n", []string{"ruby-weak-hash"}, "high"},
 
 	//rust
 	{"rust dsa", "a.rs", "rust", "use dsa::{Components, SigningKey};\nlet c = dsa::Components::generate(&mut rng, dsa::KeySize::DSA_2048_256);\n", []string{"rust-dsa"}, model.LevelHigh},

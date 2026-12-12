@@ -9,6 +9,9 @@ match:
   patterns:
     - '(?i)\(\s*genkey\s*\(\s*(rsa|ecc|ecdsa|ecdh|dsa|elg)\b'
     - '\bGCRY_PK_(RSA|RSA_E|RSA_S|ECC|ECDSA|ECDH|EDDSA|DSA|ELG|ELG_E)\b'
+  not_patterns:
+    #the enum in libgcrypt's own gcrypt.h that defines the constants (GCRY_MD_MD5 = 1,), not a use
+    - '^\s*GCRY_[A-Z0-9_]+\s*=\s*\d+\s*,?\s*(/\*.*)?$'
 finding:
   algorithm: RSA/ECC/DSA (Libgcrypt)
   primitive: signature-or-kem
@@ -26,6 +29,9 @@ match:
     - "gcrypt.h"
   patterns:
     - '\bGCRY_CIPHER_(DES|3DES|DES_SK|ARCFOUR|RFC2268_40|RFC2268_128|BLOWFISH|CAST5|IDEA)\b'
+  not_patterns:
+    #the enum in libgcrypt's own gcrypt.h that defines the constants (GCRY_MD_MD5 = 1,), not a use
+    - '^\s*GCRY_[A-Z0-9_]+\s*=\s*\d+\s*,?\s*(/\*.*)?$'
 finding:
   algorithm: DES/3DES/RC4/Blowfish
   primitive: cipher
@@ -42,6 +48,9 @@ match:
     - "gcrypt.h"
   patterns:
     - '\bGCRY_MD_(MD5|MD4|SHA1|RMD160)\b'
+  not_patterns:
+    #the enum in libgcrypt's own gcrypt.h that defines the constants (GCRY_MD_MD5 = 1,), not a use
+    - '^\s*GCRY_[A-Z0-9_]+\s*=\s*\d+\s*,?\s*(/\*.*)?$'
 finding:
   algorithm: MD5/SHA-1
   primitive: hash
