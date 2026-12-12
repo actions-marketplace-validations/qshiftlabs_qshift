@@ -258,14 +258,16 @@ const BundledCryptoDirs = "<bundled crypto library>"
 
 // bundledCrypto maps folder names of crypto libraries often copied into other repos to files only their own tree has
 var bundledCrypto = map[string][]string{
-	"secp256k1":    {"include/secp256k1.h"},
-	"libsecp256k1": {"include/secp256k1.h"},
-	"openssl":      {"ssl/ssl_lib.c", "crypto/evp"},
-	"libressl":     {"ssl/ssl_lib.c", "crypto/evp"},
-	"boringssl":    {"ssl/ssl_lib.cc", "crypto/evp"},
-	"mbedtls":      {"include/mbedtls/ssl.h"},
-	"wolfssl":      {"wolfcrypt/src", "wolfssl/ssl.h"},
-	"libsodium":    {"src/libsodium/include/sodium.h"},
+	"secp256k1":     {"include/secp256k1.h"},
+	"libsecp256k1":  {"include/secp256k1.h"},
+	"secp256k1-zkp": {"include/secp256k1.h"},
+	"secp256k1_zkp": {"include/secp256k1.h"},
+	"openssl":       {"ssl/ssl_lib.c", "crypto/evp"},
+	"libressl":      {"ssl/ssl_lib.c", "crypto/evp"},
+	"boringssl":     {"ssl/ssl_lib.cc", "crypto/evp"},
+	"mbedtls":       {"include/mbedtls/ssl.h"},
+	"wolfssl":       {"wolfcrypt/src", "wolfssl/ssl.h"},
+	"libsodium":     {"src/libsodium/include/sodium.h"},
 }
 
 // BundledCopy reports whether the folder p, named name, is a copy of a known crypto library.

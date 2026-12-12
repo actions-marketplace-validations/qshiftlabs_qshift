@@ -76,6 +76,9 @@ match:
     - "secp256k1"
   patterns:
     - '\bsecp256k1_(ecdsa_sign|ecdsa_sign_recoverable|schnorrsig_sign\w*|ec_pubkey_create|keypair_create|ecdh)\s*\('
+    #the library's internal curve math in a project's own signatures (Mimblewimble chains such as Beam); copies
+    #of the library itself are skipped as bundled folders
+    - '\bsecp256k1_(ecmult\w*|gej_add\w*|gej_double\w*)\s*\('
 finding:
   algorithm: ECDSA/Schnorr secp256k1
   primitive: signature

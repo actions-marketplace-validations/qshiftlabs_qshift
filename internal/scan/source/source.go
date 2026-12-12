@@ -369,7 +369,9 @@ var shellTestName = regexp.MustCompile(`(^|[-_.])tests?([-_.]|$)`)
 // mysql-test, Foo.Tests, foo_test), "test*" by prefix (testdata, test-ca, testhelpers, testing).
 var TestDirs = []string{"test*", "__tests__", "fixtures", "__fixtures__", "regress", "regression", "regressions",
 	"*tests", "*-test", "*_test", "*.test",
-	"examples", "_examples", "samples",
+	"examples", "_examples", "samples", "demos", "unittest",
+	//demo keys; not the singular example, sample, demo or stub: Java packages com/example/demo, grpc stub are code
+	"sample-keys", "sample_keys", "example-keys", "example_keys",
 	//Perl and OpenResty Test::Nginx tests
 	"t",
 	//known-answer test data of crypto libraries: vectors, cryptography_vectors, test_vectors

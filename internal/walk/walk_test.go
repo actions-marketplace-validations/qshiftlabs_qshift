@@ -127,7 +127,7 @@ func TestListAndRead(t *testing.T) {
 func TestBundledCrypto(t *testing.T) {
 	root := t.TempDir()
 	for _, f := range []string{"src/secp256k1/include/secp256k1.h", "src/secp256k1/src/secp256k1.c", "src/main.c",
-		"crypto/secp256k1/wrapper.go", "include/openssl/ssl.h", "deps/openssl/ssl/ssl_lib.c", "deps/openssl/crypto/evp/e.c"} {
+		"crypto/secp256k1/wrapper.go", "include/openssl/ssl.h", "deps/openssl/ssl/ssl_lib.c", "deps/openssl/crypto/evp/e.c", "deps/secp256k1-zkp/include/secp256k1.h"} {
 		write(t, filepath.Join(root, filepath.FromSlash(f)))
 	}
 	var mu sync.Mutex
@@ -146,7 +146,7 @@ func TestBundledCrypto(t *testing.T) {
 	}
 	sort.Strings(ignored)
 	//a folder named like a library without its files (go-ethereum crypto/secp256k1, include/openssl) stays
-	if strings.Join(got, " ") != "crypto/secp256k1/wrapper.go include/openssl/ssl.h src/main.c" || strings.Join(ignored, " ") != "deps/openssl src/secp256k1" {
+	if strings.Join(got, " ") != "crypto/secp256k1/wrapper.go include/openssl/ssl.h src/main.c" || strings.Join(ignored, " ") != "deps/openssl deps/secp256k1-zkp src/secp256k1" {
 		t.Errorf("files %v, ignored %v", got, ignored)
 	}
 }
