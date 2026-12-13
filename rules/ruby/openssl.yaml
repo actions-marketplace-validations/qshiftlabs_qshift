@@ -94,3 +94,18 @@ finding:
   confidence: medium
   cnsa2: "CNSA 2.0 parameter set."
   fix: "None needed."
+---
+id: ruby-openssl-seclevel-0
+language: ruby
+description: Ruby OpenSSL context with security level 0
+match:
+  patterns:
+    - '["''`][^"''`]*@SECLEVEL=0\b'
+    - '\.security_level\s*=\s*0\b'
+finding:
+  algorithm: any key size (security level 0)
+  primitive: protocol
+  level: high
+  confidence: high
+  cnsa2: "Weak today: level 0 lets in RSA and DH keys of any size and broken signature hashes."
+  fix: "Drop @SECLEVEL=0 (keep the default level 1 or 2) and fix the peer that needed it."

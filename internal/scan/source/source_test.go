@@ -1071,6 +1071,14 @@ var ruleCases = []ruleCase{
 	{"openssl seclevel 0", "a.c", "c", "#include <openssl/ssl.h>\nSSL_CTX_set_security_level(ctx, 0);\nSSL_CTX_set_cipher_list(ctx, \"DEFAULT:@SECLEVEL=0\");\nSSL_CTX_set_security_level(ctx, 2);\n", []string{"c-openssl-seclevel-0", "c-openssl-seclevel-0"}, model.LevelHigh},
 	{"java rsa floor lowered", "java.security", "conf", "jdk.certpath.disabledAlgorithms=MD2, MD5, \\\n    RSA keySize < 512, DSA keySize < 1024\n", []string{"conf-java-rsa-floor-lowered"}, model.LevelHigh},
 	{"java rsa floor default", "java.security", "conf", "jdk.certpath.disabledAlgorithms=MD2, MD5, \\\n    RSA keySize < 1024, DSA keySize < 1024\n", nil, ""},
+	{"py seclevel 0", "a.py", "python", "import ssl\nctx = ssl.create_default_context()\nctx.set_ciphers('DEFAULT:@SECLEVEL=0')\nctx.set_ciphers('DEFAULT:@SECLEVEL=2')\n", []string{"py-openssl-seclevel-0"}, model.LevelHigh},
+	{"ruby seclevel 0", "a.rb", "ruby", "require 'openssl'\nctx = OpenSSL::SSL::SSLContext.new\nctx.security_level = 0\nctx.ciphers = \"DEFAULT@SECLEVEL=0\"\nctx.security_level = 2\n", []string{"ruby-openssl-seclevel-0", "ruby-openssl-seclevel-0"}, model.LevelHigh},
+	{"js seclevel 0", "a.js", "javascript", "const tls = require('tls');\ntls.connect({ host, ciphers: `DEFAULT@SECLEVEL=0` });\n", []string{"js-openssl-seclevel-0"}, model.LevelHigh},
+	{"php seclevel 0", "a.php", "php", "<?php\n$ctx = stream_context_create(['ssl' => ['security_level' => 0]]);\ncurl_setopt($ch, CURLOPT_SSL_CIPHER_LIST, 'DEFAULT@SECLEVEL=0');\n", []string{"php-openssl-seclevel-0", "php-openssl-seclevel-0"}, model.LevelHigh},
+	{"rust seclevel 0", "a.rs", "rust", "use openssl::ssl::SslContextBuilder;\nbuilder.set_security_level(0);\nbuilder.set_security_level(2);\n", []string{"rust-openssl-seclevel-0"}, model.LevelHigh},
+	{"shell seclevel 0", "a.sh", "shell", "curl --ciphers DEFAULT@SECLEVEL=0 https://old.example\nopenssl s_client -connect old.example:443 -cipher 'DEFAULT:@SECLEVEL=0'\ncurl https://new.example\n", []string{"shell-openssl-seclevel-0", "shell-openssl-seclevel-0"}, model.LevelHigh},
+	{"nginx seclevel 0", "nginx.conf", "conf", "ssl_ciphers 'HIGH:!aNULL:@SECLEVEL=0';\n", []string{"conf-openssl-seclevel-0"}, model.LevelHigh},
+	{"apache seclevel 0", "ssl.conf", "conf", "SSLCipherSuite DEFAULT@SECLEVEL=0\n", []string{"conf-openssl-seclevel-0"}, model.LevelHigh},
 	{"c secp256k1", "a.c", "c", "#include <secp256k1.h>\nsecp256k1_ecdsa_sign(ctx, &sig, msg32, seckey, NULL, NULL);\n", []string{"c-secp256k1"}, model.LevelCritical},
 
 	//swift
