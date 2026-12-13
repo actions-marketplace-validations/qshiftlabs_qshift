@@ -566,14 +566,20 @@ func main() {
 	_, _ = env, fix
 }
 `
-	var lines []int
+	var lines, weak []int
 	for _, f := range ScanFile("m.go", "go", []byte(src), set.ForLanguage("go")) {
-		if f.RuleID == "go-godebug-pq-off" {
+		switch f.RuleID {
+		case "go-godebug-pq-off":
 			lines = append(lines, f.Location.Line)
+		case "go-godebug-weak":
+			weak = append(weak, f.Location.Line)
 		}
 	}
 	if fmt.Sprint(lines) != "[1 7 8]" {
 		t.Errorf("go-godebug-pq-off on lines %v, want [1 7 8] (not the prose on line 9)", lines)
+	}
+	if fmt.Sprint(weak) != "[8]" {
+		t.Errorf("go-godebug-weak on lines %v, want [8]", weak)
 	}
 }
 
@@ -1050,6 +1056,21 @@ var ruleCases = []ruleCase{
 	{"c falcon", "a.cpp", "c", "#include \"falcon/falcon.h\"\nint r = falcon_sign_dyn(&rng, sig, &len, FALCON_SIG_CT, sk, sklen, msg, mlen, tmp, tmplen);\n", []string{"c-falcon-sphincs"}, model.LevelMedium},
 	{"c falcon declaration", "a.h", "c", "#include \"falcon.h\"\nint falcon_sign_dyn(shake256_context *rng,\n\tvoid *sig, size_t *sig_len);\n", nil, ""},
 	{"c liboqs sphincs", "a.c", "c", "#include <oqs/oqs.h>\nOQS_SIG *s = OQS_SIG_new(OQS_SIG_alg_sphincs_sha2_256f_simple);\n", []string{"c-falcon-sphincs"}, ""},
+	{"c liboqs hqc", "a.c", "c", "#include <oqs/oqs.h>\nOQS_KEM *k = OQS_KEM_new(OQS_KEM_alg_hqc_256);\n", []string{"c-hqc"}, model.LevelMedium},
+	{"rust hqc-kem", "a.rs", "rust", "use hqc_kem::Hqc256;\nlet (dk, ek) = hqc_kem::Hqc256::generate(&mut rng);\n", []string{"rust-hqc", "rust-hqc"}, model.LevelMedium},
+	{"rust pqcrypto hqc", "a.rs", "rust", "use pqcrypto_hqc::hqc128;\nlet (pk, sk) = hqc128::keypair();\n", []string{"rust-hqc"}, model.LevelMedium},
+	{"java bc hqc", "A.java", "java", "import org.bouncycastle.pqc.crypto.hqc.*;\nHQCKeyPairGenerator g = new HQCKeyPairGenerator();\n", []string{"java-hqc"}, model.LevelMedium},
+	{"python oqs hqc", "a.py", "python", "import oqs\nkem = oqs.KeyEncapsulation(\"HQC-192\")\n", []string{"py-hqc"}, model.LevelMedium},
+	{"python hqc without oqs", "a.py", "python", "name = \"HQC-192\"\n", nil, ""},
+	{"go liboqs hqc", "a.go", "go", "import \"github.com/open-quantum-safe/liboqs-go/oqs\"\nfunc f() { k := oqs.KeyEncapsulation{}; k.Init(\"HQC-128\", nil) }\n", []string{"go-hqc"}, model.LevelMedium},
+	{"go godebug weak", "a.go", "go", "//go:debug rsa1024min=0\npackage main\n", []string{"go-godebug-weak"}, model.LevelHigh},
+	{"go godebug strong", "a.go", "go", "//go:debug rsa1024min=1\npackage main\n", nil, ""},
+	{"mbedtls rsa floor", "a.c", "c", "static const mbedtls_x509_crt_profile p = {\n  .rsa_min_bitlen = 1024,\n};\n", []string{"c-mbedtls-rsa-floor"}, model.LevelHigh},
+	{"mbedtls rsa floor ok", "a.c", "c", "  .rsa_min_bitlen = 2048,\n", nil, ""},
+	{"wolfssl rsa floor", "a.c", "c", "#define WOLFSSL_MIN_RSA_BITS 1024\nwolfSSL_CTX_SetMinRsaKey_Sz(ctx, 512);\nwolfSSL_CTX_SetMinRsaKey_Sz(ctx, 2048);\n", []string{"c-wolfssl-rsa-floor", "c-wolfssl-rsa-floor"}, model.LevelHigh},
+	{"openssl seclevel 0", "a.c", "c", "#include <openssl/ssl.h>\nSSL_CTX_set_security_level(ctx, 0);\nSSL_CTX_set_cipher_list(ctx, \"DEFAULT:@SECLEVEL=0\");\nSSL_CTX_set_security_level(ctx, 2);\n", []string{"c-openssl-seclevel-0", "c-openssl-seclevel-0"}, model.LevelHigh},
+	{"java rsa floor lowered", "java.security", "conf", "jdk.certpath.disabledAlgorithms=MD2, MD5, \\\n    RSA keySize < 512, DSA keySize < 1024\n", []string{"conf-java-rsa-floor-lowered"}, model.LevelHigh},
+	{"java rsa floor default", "java.security", "conf", "jdk.certpath.disabledAlgorithms=MD2, MD5, \\\n    RSA keySize < 1024, DSA keySize < 1024\n", nil, ""},
 	{"c secp256k1", "a.c", "c", "#include <secp256k1.h>\nsecp256k1_ecdsa_sign(ctx, &sig, msg32, seckey, NULL, NULL);\n", []string{"c-secp256k1"}, model.LevelCritical},
 
 	//swift

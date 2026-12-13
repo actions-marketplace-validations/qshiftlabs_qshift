@@ -112,3 +112,18 @@ finding:
   confidence: high
   cnsa2: "Pre-standard Kyber/Dilithium: the drafts before FIPS 203/204, not interoperable with ML-KEM/ML-DSA and not a CNSA 2.0 algorithm."
   fix: "Use the ML-KEM groups (WOLFSSL_ML_KEM_1024, WOLFSSL_P384_ML_KEM_1024) of wolfSSL 5.7.4+."
+---
+id: c-wolfssl-rsa-floor
+language: c
+description: wolfSSL minimum RSA key size set under 2048 bits
+match:
+  patterns:
+    - '\bwolfSSL_(CTX_)?SetMinRsaKey_Sz\s*\(\s*[^,()]+,\s*(\d{1,3}|1\d{3})\s*\)'
+    - '^\s*#\s*define\s+WOLFSSL_MIN_RSA_BITS\s+(\d{1,3}|1\d{3})\b'
+finding:
+  algorithm: RSA (under 2048 bits)
+  primitive: signature
+  level: high
+  confidence: high
+  cnsa2: "Weak today: RSA under 2048 bits is disallowed by NIST SP 800-131A, and quantum-vulnerable."
+  fix: "Set the minimum to 2048 or more (wolfSSL_CTX_SetMinRsaKey_Sz(ctx, 2048), WOLFSSL_MIN_RSA_BITS 2048), and plan ML-DSA-87."

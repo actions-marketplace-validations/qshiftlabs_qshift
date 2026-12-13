@@ -73,3 +73,17 @@ finding:
   confidence: high
   cnsa2: "CNSA 2.0 algorithm for signing firmware and software (NIST SP 800-208)."
   fix: "None needed for the algorithm choice; keep track of the one-time key state so no LMS leaf is used twice."
+---
+id: c-mbedtls-rsa-floor
+language: c
+description: Mbed TLS certificate profile that accepts RSA keys under 2048 bits
+match:
+  patterns:
+    - '\.rsa_min_bitlen\s*=\s*(\d{1,3}|1\d{3})\b'
+finding:
+  algorithm: RSA (under 2048 bits)
+  primitive: signature
+  level: high
+  confidence: high
+  cnsa2: "Weak today: RSA under 2048 bits is disallowed by NIST SP 800-131A, and quantum-vulnerable."
+  fix: "Set rsa_min_bitlen to 2048 or more (mbedtls_x509_crt_profile_default does), and plan ML-DSA-87."

@@ -163,6 +163,15 @@
   cnsa2: "Fine for prototypes. For production prefer aws-lc-rs (ML-KEM, ML-DSA)."
   fix: "Use aws-lc-rs for production code."
 
+- id: dep-cargo-hqc
+  ecosystems: [cargo]
+  names: [hqc-kem, pqcrypto-hqc]
+  imports: [hqc_kem, pqcrypto_hqc]
+  level: info
+  problem: "HQC is the second KEM NIST chose, as a backup to ML-KEM; its standard (FIPS 207) is not final yet, and hqc-kem is still a release candidate."
+  cnsa2: "Post-quantum, but not a CNSA 2.0 algorithm: CNSA 2.0 key establishment is ML-KEM-1024."
+  fix: "Use ML-KEM-1024 (ml-kem or aws-lc-rs) as the main KEM; keep HQC only as a second KEM next to it."
+
 - id: dep-composer-phpseclib
   ecosystems: [composer]
   names: [phpseclib/phpseclib]

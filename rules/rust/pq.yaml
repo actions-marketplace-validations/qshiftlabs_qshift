@@ -93,3 +93,23 @@ finding:
   confidence: high
   cnsa2: "Pre-standard Kyber/Dilithium: the drafts before FIPS 203/204, not interoperable with ML-KEM/ML-DSA and not a CNSA 2.0 algorithm."
   fix: "Use the pqcrypto-mlkem (mlkem1024) and pqcrypto-mldsa (mldsa87) crates."
+---
+id: rust-hqc
+language: rust
+description: HQC key encapsulation (hqc-kem, pqcrypto-hqc or the oqs crate)
+match:
+  requires_import:
+    - "hqc_kem"
+    - "pqcrypto_hqc"
+    - "oqs::"
+  patterns:
+    - '\bhqc_kem::\w+'
+    - '\bhqc(128|192|256)::'
+    - '\bAlgorithm::Hqc(128|192|256)\b'
+finding:
+  algorithm: HQC
+  primitive: kem
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, but not a CNSA 2.0 algorithm: CNSA 2.0 key establishment is ML-KEM-1024. HQC is the second KEM NIST chose (2025), as a backup to ML-KEM; its standard (FIPS 207) is not final yet."
+  fix: "Fine against quantum attacks. For National Security Systems use ML-KEM-1024; keep HQC as a second KEM next to ML-KEM, not instead of it, until FIPS 207 is final."
