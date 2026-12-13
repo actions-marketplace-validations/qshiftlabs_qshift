@@ -1,6 +1,6 @@
 # qshift
 
-[![PQC readiness](https://qshiftlabs.com/badge/hello-fr2t2/qshiftlabs/qshift.svg)](https://qshiftlabs.com/v/hello-fr2t2/qshiftlabs/qshift)
+[![PQC readiness](https://qshiftlabs.com/badge/hello-fr2t2/qshiftlabs/qshift.svg)](https://qshiftlabs.com/v/hello-fr2t2/qshiftlabs/qshift) [![Post-quantum key exchange of qshiftlabs.com](https://qshiftlabs.com/badge/qshiftlabs.com.svg)](https://qshiftlabs.com/badge/qshiftlabs.com)
 
 Post-quantum readiness scanner by QShift Labs. `qshift` finds quantum-vulnerable and weak cryptography in your code, shows what to replace it with, and grades it against CNSA 2.0.
 
