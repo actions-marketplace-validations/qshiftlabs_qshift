@@ -433,6 +433,26 @@
    "url": "https://blog.google/security/keeping-https-connections-safe-in-chrome/"
   },
   {
+   "date": "2027-02-23",
+   "jurisdiction": "Microsoft Windows",
+   "body": "Microsoft Trusted Root Program",
+   "document": "Announcement: 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates' (2026-12-04)",
+   "kind": "vendor goal",
+   "scope": "Root certificates in the Microsoft Trusted Root Program, for Windows",
+   "text": "Windows plans to stop trusting root certificates with an ECDSA P-256 key; certificates that chain to such a root need a new chain before then.",
+   "url": "https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md"
+  },
+  {
+   "date": "2027-03-15",
+   "jurisdiction": "Microsoft Edge",
+   "body": "Microsoft Trusted Root Program",
+   "document": "Announcement: 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates' (2026-12-04)",
+   "kind": "vendor goal",
+   "scope": "Root certificates in the Microsoft Trusted Root Program, for Microsoft Edge",
+   "text": "Microsoft Edge plans to stop trusting ECDSA P-256 root certificates on the same day as Chrome stops trusting P-256 CA keys.",
+   "url": "https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md"
+  },
+  {
    "date": "2029",
    "jurisdiction": "Cloudflare",
    "body": "Cloudflare",
