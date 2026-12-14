@@ -91,6 +91,16 @@ func TestNextSteps(t *testing.T) {
 			t.Errorf("step %d %q, want %q", i, steps[i], w)
 		}
 	}
+	if s := NextSteps(ProfileCNSA2, Counts{Critical: 5, Transit: 2}); len(s) != 1 || !strings.Contains(s[0], "to reach A+: first the 2 that may protect data") || !strings.HasSuffix(s[0], "then the 3 signatures.") {
+		t.Errorf("transit split %q", s)
+	}
+	if s := NextSteps(ProfileCNSA2, Counts{Critical: 2, Transit: 2}); len(s) != 1 || strings.Contains(s[0], "first the") {
+		t.Errorf("no split when all are transit %q", s)
+	}
+	c := Count([]model.Finding{{RuleID: "go-ecdh", Level: model.LevelCritical, Primitive: "key-agreement"}, {RuleID: "go-ecdsa", Level: model.LevelCritical, Primitive: "signature"}})
+	if c.Critical != 2 || c.Transit != 1 {
+		t.Errorf("count %+v", c)
+	}
 	if s := NextSteps(ProfileCNSA2, Counts{OK: 4}); len(s) != 0 {
 		t.Errorf("A+ has no next steps: %q", s)
 	}

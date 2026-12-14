@@ -73,7 +73,7 @@ func TestMCP(t *testing.T) {
 	if got[0].Result.ProtocolVersion != "2025-06-18" {
 		t.Errorf("initialize: %+v", got[0])
 	}
-	if len(got[1].Result.Tools) != 4 {
+	if len(got[1].Result.Tools) != 5 {
 		t.Errorf("tools/list: %+v", got[1].Result.Tools)
 	}
 	if txt := got[2].Result.Content[0].Text; !strings.Contains(txt, "app.py:2") || !strings.Contains(txt, "NIST") || got[2].Result.IsError {
@@ -343,7 +343,8 @@ func conforms(t *testing.T, where string, schema map[string]any, v any) {
 
 func TestMCPStructured(t *testing.T) {
 	dir := t.TempDir()
-	writeFiles(t, dir, map[string]string{"app.py": "from cryptography.hazmat.primitives.asymmetric import rsa\nimport hashlib\nk = rsa.generate_private_key(65537, 2048)\nh = hashlib.md5(b'x')\n"})
+	writeFiles(t, dir, map[string]string{"app.py": "from cryptography.hazmat.primitives.asymmetric import rsa\nimport hashlib\nk = rsa.generate_private_key(65537, 2048)\nh = hashlib.md5(b'x')\n",
+		"pq.log": "1.2.3.4 [x] \"GET / HTTP/2.0\" 200 \"curl/8.14.1\" TLSv1.3 0x11ec 0x11ec:X25519\n1.2.3.5 [x] \"GET / HTTP/2.0\" 200 \"curl/7.88.1\" TLSv1.3 X25519 X25519:prime256v1\n"})
 	call := func(id int, name string, args any) string {
 		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args}})
 		return string(b)
@@ -354,8 +355,10 @@ func TestMCPStructured(t *testing.T) {
 		call(3, "explain", map[string]any{"rule": "tls-no-pq-kex"}),
 		call(4, "deadlines", map[string]any{"where": "United States", "all": true}),
 		call(5, "scan", map[string]any{"path": filepath.Join(dir, "missing")}),
+		call(6, "logs", map[string]any{"paths": []string{filepath.Join(dir, "pq.log")}, "top": 5}),
+		call(7, "logs", map[string]any{"paths": []string{"-"}}),
 	)
-	if len(got) != 5 {
+	if len(got) != 7 {
 		t.Fatalf("%d answers", len(got))
 	}
 	schemas := map[string]map[string]any{}
@@ -395,6 +398,15 @@ func TestMCPStructured(t *testing.T) {
 	}
 	if items := got[3]["result"].(map[string]any)["structuredContent"].(map[string]any)["items"].([]any); len(items) == 0 {
 		t.Error("deadlines: no items")
+	}
+	logs := got[5]["result"].(map[string]any)
+	if sc, ok := logs["structuredContent"].(map[string]any); !ok || sc["postQuantum"].(float64) != 1 || sc["withGroup"].(float64) != 2 {
+		t.Errorf("logs: %v", logs)
+	} else {
+		conforms(t, "logs", schemas["logs"], sc)
+	}
+	if res := got[6]["result"].(map[string]any); res["isError"] != true {
+		t.Errorf("logs from stdin must be refused: %v", res)
 	}
 	//a failed scan is a tool error, without a structured result
 	if res := got[4]["result"].(map[string]any); res["isError"] != true || res["structuredContent"] != nil {

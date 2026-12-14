@@ -72,11 +72,14 @@ Usage:
   qshift explain RULE-ID       what a finding means and how to fix it
   qshift deadlines [--where TEXT] [--kind KIND] [--all] [--format json]
                                post-quantum dates of governments, standards bodies and vendors
+  qshift logs FILE... [--format json]
+                               which TLS groups the clients of a server got, from its access
+                               log (nginx $ssl_curve): post-quantum share, classic clients
   qshift diff OLD.json NEW.json
                                compare two scans: what is new, what is fixed, better or worse
   qshift verify FILE|URL       check a signed readiness statement from qshiftlabs.com
   qshift mcp                   MCP server on stdin and stdout for AI coding tools
-                               (tools: scan, explain, probe, deadlines; writes nothing)
+                               (tools: scan, explain, probe, deadlines, logs; writes nothing)
   qshift serve [flags]         HTTP service that checks one public server per request
                                (for the website; needs QSHIFT_PROBE_TOKEN)
   qshift version
@@ -115,6 +118,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdExplain(args[1:], stdout, stderr)
 	case "deadlines":
 		return cmdDeadlines(args[1:], stdout, stderr)
+	case "logs":
+		return cmdLogs(args[1:], stdout, stderr)
 	case "mcp":
 		return cmdMCP(args[1:], os.Stdin, stdout, stderr)
 	case "version", "--version", "-v":

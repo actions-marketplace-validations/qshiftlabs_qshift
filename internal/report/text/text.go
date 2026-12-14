@@ -61,6 +61,9 @@ func Write(w io.Writer, res *model.ScanResult) error {
 	if err != nil {
 		return err
 	}
+	if line := model.SplitText(res.PurposeSplit()); line != "" {
+		fmt.Fprintf(w, "Quantum-vulnerable: %s\n", line)
+	}
 	if lines := res.Coverage.Lines(); len(lines) > 0 {
 		fmt.Fprintf(w, "Coverage: %s\n", lines[0])
 		for _, l := range lines[1:] {

@@ -27,6 +27,7 @@ type Options struct {
 type group struct {
 	level       model.Level
 	waits       bool
+	order       int
 	rule, alg   string
 	description string
 	fix         string
@@ -49,6 +50,9 @@ func Write(w io.Writer, res *model.ScanResult, o Options) error {
 	fmt.Fprintf(&b, "Graded against the %s profile. %s.\n\n", grade.ProfileName(res.Profile), scope(res))
 	b.WriteString("| Quantum-vulnerable | Weak today | Below profile | Note | Ready | Waiting on others | Ignored |\n|---:|---:|---:|---:|---:|---:|---:|\n")
 	fmt.Fprintf(&b, "| %d | %d | %d | %d | %d | %d | %d |\n\n", c[model.LevelCritical], c[model.LevelHigh], c[model.LevelMedium], c[model.LevelInfo], c[model.LevelOK], res.Waiting(), suppressed(res))
+	if line := model.SplitText(res.PurposeSplit()); line != "" {
+		fmt.Fprintf(&b, "**Order for the quantum-vulnerable ones:** %s.\n\n", esc(line))
+	}
 	if lines := res.Coverage.Lines(); len(lines) > 1 {
 		fmt.Fprintf(&b, "**Coverage:** %s.\n\n", esc(lines[0]))
 		for _, l := range lines[1:] {
@@ -126,10 +130,10 @@ func groupFindings(res *model.ScanResult, o Options) []*group {
 				alg = ""
 			}
 		}
-		key := f.RuleID + "\x00" + alg + "\x00" + desc + "\x00" + strconv.FormatBool(f.Waits())
+		key := f.RuleID + "\x00" + alg + "\x00" + desc + "\x00" + strconv.FormatBool(f.Waits()) + "\x00" + strconv.Itoa(f.OrderRank())
 		g := byKey[key]
 		if g == nil {
-			g = &group{level: f.Level, waits: f.Waits(), rule: f.RuleID, alg: alg, description: desc, fix: f.Fix}
+			g = &group{level: f.Level, waits: f.Waits(), order: f.OrderRank(), rule: f.RuleID, alg: alg, description: desc, fix: f.Fix}
 			byKey[key] = g
 			out = append(out, g)
 		}
@@ -146,6 +150,9 @@ func groupFindings(res *model.ScanResult, o Options) []*group {
 		}
 		if a.level.Rank() != b.level.Rank() {
 			return a.level.Rank() > b.level.Rank()
+		}
+		if a.order != b.order {
+			return a.order < b.order
 		}
 		return a.total > b.total
 	})
