@@ -153,3 +153,137 @@ finding:
   confidence: high
   cnsa2: "Quantum-vulnerable signature. A large quantum computer could take the private key from any public key or signature seen on chain."
   fix: "Set by Bitcoin script: keep keys off reused addresses and follow Bitcoin's post-quantum proposals; ML-DSA-87 for signatures outside the chain (@noble/post-quantum ml_dsa87)."
+---
+id: js-jsrsasign
+language: javascript
+description: RSA or elliptic curve keys and signatures with jsrsasign
+match:
+  requires_import:
+    - "jsrsasign"
+  patterns:
+    - '\bKEYUTIL\.generateKeypair\s*\(\s*[''"](RSA|EC)[''"]'
+    - '\bnew\s+(KJUR\.crypto\.|rs\.KJUR\.crypto\.)?(Signature|ECDSA|DSA)\s*\(\s*\{'
+    - '\bJWS\.sign\s*\(\s*[''"](RS|PS|ES)(256|384|512)[''"]'
+finding:
+  algorithm: RSA/ECDSA
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87, ML-KEM-1024."
+  fix: "jsrsasign has no post-quantum algorithms; plan Node crypto (24.7+) or @noble/post-quantum, and keep the algorithm configurable."
+  key_size_capture: 'generateKeypair\s*\(\s*[''"]RSA[''"]\s*,\s*(\d+)'
+---
+id: js-node-rsa
+language: javascript
+description: RSA keys with node-rsa
+match:
+  requires_import:
+    - "node-rsa"
+  patterns:
+    - '\bnew\s+NodeRSA\s*\('
+    - '\.generateKeyPair\s*\(\s*\d+'
+finding:
+  algorithm: RSA
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87, ML-KEM-1024."
+  fix: "node-rsa has no post-quantum algorithms; move to Node crypto (24.7+, ML-KEM and ML-DSA) or @noble/post-quantum."
+  key_size_capture: '(?:\bb\s*:\s*|generateKeyPair\s*\(\s*)(\d+)'
+---
+id: js-openpgp-classic-key
+language: javascript
+description: OpenPGP keys with openpgp.js (RSA or Curve25519/ECC, the default)
+match:
+  requires_import:
+    - "openpgp"
+  patterns:
+    - '(?:\bopenpgp\.|^|[^.\w])generateKey\s*\(\s*\{'
+  not_patterns:
+    - '\btype\s*:\s*[''"](pqc|symmetric)[''"]'
+    - '\b(function|async)\s+generateKey\s*\('
+finding:
+  algorithm: RSA/EdDSA/XDH (OpenPGP)
+  primitive: signature-or-key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. Mail and files encrypted today can be recorded and opened later; OpenPGP post-quantum keys combine ML-KEM with X25519 and ML-DSA with Ed25519."
+  fix: "Use the post-quantum key type when your openpgp.js version has it (draft-ietf-openpgp-pqc), and re-encrypt long-lived data; until then prefer type 'ecc' over RSA."
+  key_size_capture: 'rsaBits\s*:\s*(\d+)'
+---
+id: js-ssh2-classic-key
+language: javascript
+description: SSH key pairs made with the ssh2 package
+match:
+  requires_import:
+    - "ssh2"
+  patterns:
+    - '\butils\.generateKeyPair(Sync)?\s*\(\s*[''"](rsa|ecdsa|ed25519)[''"]'
+finding:
+  algorithm: RSA/ECDSA/EdDSA (SSH)
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable signature. OpenSSH 10.4 added a hybrid ML-DSA host key type; key exchange should be mlkem768x25519-sha256."
+  fix: "SSH keys are still classic almost everywhere: keep them rotatable, and make sure the server offers mlkem768x25519-sha256 key exchange."
+  key_size_capture: 'bits\s*:\s*(\d+)'
+---
+id: js-selfsigned
+language: javascript
+description: Self-signed certificates made with selfsigned (RSA by default)
+match:
+  requires_import:
+    - "selfsigned"
+  patterns:
+    - '(?:\bselfsigned\.|^|[^.\w])generate(Async)?\s*\('
+  not_patterns:
+    - '^\s*import\b'
+    - '\b(function|async)\s+generate(Async)?\s*\('
+finding:
+  algorithm: RSA (certificate)
+  primitive: signature
+  level: critical
+  confidence: medium
+  cnsa2: "Quantum-vulnerable signature. ML-DSA certificates are not yet trusted by browsers; plan for them."
+  fix: "Use at least 3072-bit RSA (keySize) or a P-384 key, and keep certificate creation in one place so the algorithm can change later."
+  key_size_capture: 'keySize\s*:\s*(\d+)'
+---
+id: js-libsodium-classic
+language: javascript
+description: X25519 box, key exchange or Ed25519 signing key pairs with libsodium (libsodium-wrappers, sodium-native)
+match:
+  requires_import:
+    - "libsodium-wrappers"
+    - "libsodium-wrappers-sumo"
+    - "sodium-native"
+  patterns:
+    - '\bcrypto_(box|sign|kx)_(seed_)?keypair\s*\('
+    - '\bcrypto_box_seal\s*\('
+    - '\bcrypto_scalarmult(_base)?\s*\('
+  not_patterns:
+    - '^\s*(static\s+)?(async\s+)?crypto_\w+\s*\([^)]*\)\s*\{'
+finding:
+  algorithm: EdDSA/XDH
+  primitive: signature-or-key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. Replace with ML-DSA-87 / ML-KEM-1024."
+  fix: "libsodium has no post-quantum key exchange or signatures yet; plan @noble/post-quantum (ml_kem1024, ml_dsa87) or Node crypto (24.7+)."
+---
+id: js-jwe-classic-key
+language: javascript
+description: JWE encryption with RSA or ECDH key management (RSA1_5, RSA-OAEP, ECDH-ES)
+match:
+  requires_import:
+    - "jose"
+    - "node-jose"
+    - "jwe"
+  patterns:
+    - '\balg\s*:\s*[''"](RSA1_5|RSA-OAEP(-256|-384|-512)?|ECDH-ES(\+A(128|192|256)KW)?)[''"]'
+finding:
+  algorithm: RSA/ECDH (JWE)
+  primitive: kem
+  level: critical
+  confidence: medium
+  cnsa2: "Quantum-vulnerable key management: tokens encrypted today can be recorded and opened later. JOSE ML-KEM algorithms are still being standardized."
+  fix: "Keep JWE payloads short-lived, drop RSA1_5 now (padding attacks), and switch to ML-KEM key management when your JOSE library supports it."

@@ -173,6 +173,36 @@
    "url": "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf?__blob=publicationFile&v=10"
   },
   {
+   "date": "2026-12-31",
+   "jurisdiction": "Germany",
+   "body": "Federal Ministry of the Interior (BMI), Federal Ministry for Digital Transformation and Government Modernisation (BMDS) and Federal Office for Information Security (BSI)",
+   "document": "Nationale Umsetzung der EU-Roadmap zur Umstellung auf Post-Quanten-Kryptografie, joint guideline of BMDS, BMI and BSI (dated 11 September 2026, published 12 October 2026)",
+   "kind": "recommendation",
+   "scope": "Federal, state and local administrations, organisations and companies, especially critical infrastructure operators; urgent recommendations, not binding",
+   "text": "Every organisation should have finished a first inventory of its cryptographic components and the preparation and planning phase, and started the first migration steps.",
+   "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Leitlinie-Umstellung-PQC.html"
+  },
+  {
+   "date": "2030",
+   "jurisdiction": "Germany",
+   "body": "Federal Ministry of the Interior (BMI), Federal Ministry for Digital Transformation and Government Modernisation (BMDS) and Federal Office for Information Security (BSI)",
+   "document": "Nationale Umsetzung der EU-Roadmap zur Umstellung auf Post-Quanten-Kryptografie, joint guideline of BMDS, BMI and BSI (dated 11 September 2026, published 12 October 2026)",
+   "kind": "recommendation",
+   "scope": "Federal, state and local administrations, organisations and companies, especially critical infrastructure operators; urgent recommendations, not binding",
+   "text": "Use cases with high risk should be moved to post-quantum (preferably hybrid) cryptography by the end of 2030.",
+   "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Leitlinie-Umstellung-PQC.html"
+  },
+  {
+   "date": "2035",
+   "jurisdiction": "Germany",
+   "body": "Federal Ministry of the Interior (BMI), Federal Ministry for Digital Transformation and Government Modernisation (BMDS) and Federal Office for Information Security (BSI)",
+   "document": "Nationale Umsetzung der EU-Roadmap zur Umstellung auf Post-Quanten-Kryptografie, joint guideline of BMDS, BMI and BSI (dated 11 September 2026, published 12 October 2026)",
+   "kind": "recommendation",
+   "scope": "Federal, state and local administrations, organisations and companies, especially critical infrastructure operators; urgent recommendations, not binding",
+   "text": "Use cases with medium risk should be moved by the end of 2035, and as many other systems as possible by then.",
+   "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Leitlinie-Umstellung-PQC.html"
+  },
+  {
    "date": "2027",
    "jurisdiction": "France",
    "body": "ANSSI (National Cybersecurity Agency of France)",
