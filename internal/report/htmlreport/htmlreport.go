@@ -70,6 +70,7 @@ type group struct {
 	CNSA2       string
 	Purpose     string
 	PurposeNote string
+	order       int
 	Places      []string
 	More        int
 	Total       int
@@ -107,6 +108,7 @@ type view struct {
 	Title, Date, ProfileName, ProfileText, Grade, Headline string
 	Version, Root, Started, Finished                       string
 	Next                                                   []string
+	Order                                                  string
 	Counts                                                 []countRow
 	Total, Active, Suppressed, Files, Rules                int
 	Milestones                                             []milestone
@@ -153,6 +155,7 @@ func Write(w io.Writer, res *model.ScanResult, o Options) error {
 		Date:        o.Now.Format("2 January 2006"),
 		Grade:       res.Grade,
 		Next:        res.NextSteps,
+		Order:       model.SplitText(res.PurposeSplit()),
 		Version:     res.Version,
 		Root:        res.Root,
 		Started:     res.StartedAt.UTC().Format("2006-01-02 15:04 MST"),
@@ -196,10 +199,10 @@ func Write(w io.Writer, res *model.ScanResult, o Options) error {
 		if byArea[a] == nil {
 			byArea[a] = map[string]*group{}
 		}
-		key := f.RuleID + "\x00" + algName(f) + "\x00" + f.Description + "\x00" + string(info.Level)
+		key := f.RuleID + "\x00" + algName(f) + "\x00" + f.Description + "\x00" + string(info.Level) + "\x00" + strconv.Itoa(f.OrderRank())
 		g := byArea[a][key]
 		if g == nil {
-			g = &group{levelInfo: info, RuleID: f.RuleID, Algorithm: algName(f), Description: f.Description, Fix: f.Fix, FixURL: f.FixDocURL, CNSA2: f.CNSA2}
+			g = &group{levelInfo: info, order: f.OrderRank(), RuleID: f.RuleID, Algorithm: algName(f), Description: f.Description, Fix: f.Fix, FixURL: f.FixDocURL, CNSA2: f.CNSA2}
 			if p := model.PurposeOf(f.Primitive); p != "" && f.Level == model.LevelCritical {
 				g.Purpose, g.PurposeNote = p, model.PurposeNote(p)
 			}
@@ -241,6 +244,9 @@ func Write(w io.Writer, res *model.ScanResult, o Options) error {
 			a, b := ar.Groups[i], ar.Groups[j]
 			if a.Level.Rank() != b.Level.Rank() {
 				return a.Level.Rank() > b.Level.Rank()
+			}
+			if a.order != b.order {
+				return a.order < b.order
 			}
 			if a.Total != b.Total {
 				return a.Total > b.Total

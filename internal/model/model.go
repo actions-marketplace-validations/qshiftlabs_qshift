@@ -309,18 +309,22 @@ func (r *ScanResult) Waiting() int {
 	return n
 }
 
-// TransitSplit counts the active quantum-vulnerable findings that protect data in transit
-// (Finding.InTransit) and the signatures among the rest; waiting ones are in neither.
-func (r *ScanResult) TransitSplit() (transit, signatures int) {
+// PurposeSplit splits the quantum-vulnerable findings three ways: certainly key exchange or encryption,
+// RSA, ECC or DH uses that could be key exchange or a signature (InTransit counts them as transit, the safe
+// side), and signatures. keyExchange + either are the findings InTransit puts first.
+func (r *ScanResult) PurposeSplit() (keyExchange, either, signatures int) {
 	for _, f := range r.Active() {
 		if f.Level != LevelCritical || f.Waits() {
 			continue
 		}
-		if f.InTransit() {
-			transit++
-		} else {
+		switch {
+		case !f.InTransit():
 			signatures++
+		case PurposeOf(f.Primitive) == PurposeEither:
+			either++
+		default:
+			keyExchange++
 		}
 	}
-	return transit, signatures
+	return keyExchange, either, signatures
 }

@@ -136,3 +136,32 @@ func TestReportSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestReportOrder(t *testing.T) {
+	res := &model.ScanResult{FilesScanned: 3, Grade: "C", Profile: "cnsa2", Findings: []model.Finding{
+		{RuleID: "go-ecdsa", Kind: model.KindSource, Algorithm: "ECDSA", Level: model.LevelCritical, Primitive: "signature", Location: model.Location{Path: "s.go", Line: 1}},
+		{RuleID: "go-ecdsa", Kind: model.KindSource, Algorithm: "ECDSA", Level: model.LevelCritical, Primitive: "signature", Location: model.Location{Path: "s.go", Line: 2}},
+		{RuleID: "go-rsa", Kind: model.KindSource, Algorithm: "RSA", Level: model.LevelCritical, Primitive: "signature-or-kem", Location: model.Location{Path: "r.go", Line: 1}},
+		{RuleID: "go-ecdh", Kind: model.KindSource, Algorithm: "ECDH", Level: model.LevelCritical, Primitive: "key-agreement", Location: model.Location{Path: "k.go", Line: 1}},
+	}}
+	out := render(t, res, Options{Now: time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)})
+	if !strings.Contains(out, "<strong>Order for the quantum-vulnerable ones:</strong> 1 protects data in transit") {
+		t.Error("order line missing")
+	}
+	k, r, s := strings.Index(out, "go-ecdh"), strings.Index(out, "go-rsa"), strings.Index(out, "go-ecdsa")
+	if !(k < r && r < s) {
+		t.Errorf("order in the report %d %d %d", k, r, s)
+	}
+	if strings.Contains(render(t, sample(), Options{}), "Order for the quantum-vulnerable ones") != hasCritical(sample()) {
+		t.Error("order line shown without quantum-vulnerable findings or missing with them")
+	}
+}
+
+func hasCritical(r *model.ScanResult) bool {
+	for _, f := range r.Active() {
+		if f.Level == model.LevelCritical && !f.Waits() {
+			return true
+		}
+	}
+	return false
+}

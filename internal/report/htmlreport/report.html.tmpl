@@ -125,6 +125,7 @@ a{color:var(--brand)}
   <p class="lead">{{.Active}} {{plural .Active "finding" "findings"}}{{if .Suppressed}}, plus {{.Suppressed}} marked as accepted in the code (listed at the end){{end}}.</p>
   {{if .Active}}<div class="bar" role="img" aria-label="Findings by level">{{range .Counts}}{{if .N}}<i class="c-{{.Level}}" style="width:{{.Pct}}%"></i>{{end}}{{end}}</div>{{end}}
   <div class="legend">{{range .Counts}}<div class="c-{{.Level}}"><b class="num">{{.N}}</b><span class="t-{{.Level}}">{{.Label}}</span><small>{{.Meaning}}</small></div>{{end}}</div>
+  {{if .Order}}<p><strong>Order for the quantum-vulnerable ones:</strong> {{.Order}}.</p>{{end}}
 </section>
 
 <section aria-labelledby="h-dates">

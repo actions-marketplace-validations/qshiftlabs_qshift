@@ -83,3 +83,25 @@ func TestWriteSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteOrder(t *testing.T) {
+	res := &model.ScanResult{FilesScanned: 3, Grade: "C", Profile: "cnsa2", Findings: []model.Finding{
+		{RuleID: "go-ecdsa", Kind: model.KindSource, Algorithm: "ECDSA", Level: model.LevelCritical, Primitive: "signature", Location: model.Location{Path: "s.go", Line: 1}},
+		{RuleID: "go-ecdsa", Kind: model.KindSource, Algorithm: "ECDSA", Level: model.LevelCritical, Primitive: "signature", Location: model.Location{Path: "s.go", Line: 2}},
+		{RuleID: "go-rsa", Kind: model.KindSource, Algorithm: "RSA", Level: model.LevelCritical, Primitive: "signature-or-kem", Location: model.Location{Path: "r.go", Line: 1}},
+		{RuleID: "go-ecdh", Kind: model.KindSource, Algorithm: "ECDH", Level: model.LevelCritical, Primitive: "key-agreement", Location: model.Location{Path: "k.go", Line: 1}},
+	}}
+	var b strings.Builder
+	if err := Write(&b, res, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	if !strings.Contains(out, "**Order for the quantum-vulnerable ones:** 1 protects data in transit") || !strings.Contains(out, "2 only sign: can follow.") {
+		t.Errorf("order line missing:\n%s", out)
+	}
+	//key exchange, then RSA that may be either, then signatures, even though the signatures are more
+	k, r, s := strings.Index(out, "`go-ecdh`"), strings.Index(out, "`go-rsa`"), strings.Index(out, "`go-ecdsa`")
+	if !(k < r && r < s) {
+		t.Errorf("table order %d %d %d:\n%s", k, r, s, out)
+	}
+}
