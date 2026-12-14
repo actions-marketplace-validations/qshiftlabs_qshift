@@ -308,3 +308,19 @@ func (r *ScanResult) Waiting() int {
 	}
 	return n
 }
+
+// TransitSplit counts the active quantum-vulnerable findings that protect data in transit
+// (Finding.InTransit) and the signatures among the rest; waiting ones are in neither.
+func (r *ScanResult) TransitSplit() (transit, signatures int) {
+	for _, f := range r.Active() {
+		if f.Level != LevelCritical || f.Waits() {
+			continue
+		}
+		if f.InTransit() {
+			transit++
+		} else {
+			signatures++
+		}
+	}
+	return transit, signatures
+}

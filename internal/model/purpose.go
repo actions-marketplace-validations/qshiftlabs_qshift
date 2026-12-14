@@ -1,6 +1,9 @@
 package model
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // Purposes of a public-key use.
 const (
@@ -45,3 +48,25 @@ func SetPurposes(fs []Finding) {
 		}
 	}
 }
+
+// InTransit reports a quantum-vulnerable finding that protects data in transit (key exchange or
+// encryption): traffic recorded today can be decrypted later, so it comes before signatures. Same
+// rule as priorityOf of the website.
+func (f Finding) InTransit() bool {
+	if f.Level != LevelCritical || f.Waits() {
+		return false
+	}
+	if kexRule.MatchString(f.RuleID) {
+		return true
+	}
+	if sigRule.MatchString(f.RuleID) {
+		return false
+	}
+	p := f.Primitive
+	return strings.Contains(p, "key-agree") || strings.Contains(p, "kem") || p == "protocol" || strings.Contains(p, "cipher")
+}
+
+var (
+	kexRule = regexp.MustCompile(`kex|kem`)
+	sigRule = regexp.MustCompile(`^cert-|hostkey|-sig`)
+)

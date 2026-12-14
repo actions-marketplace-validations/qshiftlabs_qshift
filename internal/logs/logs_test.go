@@ -1,0 +1,68 @@
+package logs
+
+import (
+	"strings"
+	"testing"
+)
+
+const sample = `1.2.3.4 [14/Dec/2026:10:00:00 +0000] "GET / HTTP/2.0" 200 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36" TLSv1.3 X25519MLKEM768 X25519MLKEM768:X25519:prime256v1:secp384r1
+1.2.3.5 [14/Dec/2026:10:00:01 +0000] "GET / HTTP/1.1" 200 "curl/8.5.0" TLSv1.3 X25519 X25519:prime256v1:secp384r1
+1.2.3.6 [14/Dec/2026:10:00:02 +0000] "GET / HTTP/2.0" 200 "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1" TLSv1.3 prime256v1 X25519:prime256v1
+1.2.3.7 [14/Dec/2026:10:00:03 +0000] "GET / HTTP/2.0" 200 "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0" TLSv1.3 0x11ec 0x11ec:X25519
+1.2.3.8 [14/Dec/2026:10:00:04 +0000] "GET /health HTTP/1.1" 200 "-" - - -
+1.2.3.10 [14/Dec/2026:10:00:06 +0000] "HEAD / HTTP/1.1" 200 "qshift-probe" TLSv1.3 0x11ec 0x11ec
+{"ts":1765706400,"request":{"headers":{"User-Agent":["Go-http-client/2.0"]}},"tls":{"curve":"x25519"}}
+1.2.3.9 [14/Dec/2026:10:00:05 +0000] "GET /x?id=0x1234 HTTP/1.1" 404 "python-requests/2.32" TLSv1.2 secp384r1 secp384r1:
+`
+
+func TestRead(t *testing.T) {
+	var s Stats
+	if err := s.Read(strings.NewReader(sample)); err != nil {
+		t.Fatal(err)
+	}
+	s.Done()
+	if s.Lines != 8 || s.WithTLS != 7 || s.PQ != 3 {
+		t.Fatalf("lines %d, with group %d, pq %d", s.Lines, s.WithTLS, s.PQ)
+	}
+	want := map[string]int{"X25519MLKEM768": 3, "x25519": 2, "secp256r1": 1, "secp384r1": 1}
+	for _, g := range s.Groups {
+		if want[g.Name] != g.Count {
+			t.Errorf("group %s %d, want %d", g.Name, g.Count, want[g.Name])
+		}
+		delete(want, g.Name)
+	}
+	if len(want) > 0 {
+		t.Errorf("missing groups %v", want)
+	}
+	if s.Offered != 6 || s.OfferedPQ != 3 {
+		t.Errorf("offered %d, pq %d", s.Offered, s.OfferedPQ)
+	}
+	clients := map[string]Client{}
+	for _, c := range s.Clients {
+		clients[c.Name] = c
+	}
+	for name, pq := range map[string]int{"Chrome 143": 1, "Firefox 146": 1, "curl": 0, "Safari 17": 0, "Go": 0, "Python": 0, "qshift-probe": 1} {
+		c, ok := clients[name]
+		if !ok || c.Total != 1 || c.PQ != pq {
+			t.Errorf("client %s: %+v", name, c)
+		}
+	}
+	if s.Clients[len(s.Clients)-1].Classic != 0 {
+		t.Errorf("classic clients come first: %+v", s.Clients)
+	}
+}
+
+func TestClientOf(t *testing.T) {
+	for ua, want := range map[string]string{
+		"Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0": "Edge 143",
+		"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)":                                          "Googlebot",
+		"okhttp/4.12.0":     "OkHttp",
+		"Java/21.0.2":       "Java",
+		"SomeAgent/1.0 (x)": "SomeAgent",
+		"":                  "no User-Agent",
+	} {
+		if got := ClientOf(ua); got != want {
+			t.Errorf("%q: %q, want %q", ua, got, want)
+		}
+	}
+}

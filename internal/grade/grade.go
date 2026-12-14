@@ -138,6 +138,9 @@ type Counts struct {
 	// Waiting counts quantum-vulnerable findings nobody can fix yet (model.Finding.Waits); they are
 	// not in Critical and do not lower the grade
 	Waiting int `json:"waiting"`
+	// Transit counts the critical findings that protect data in transit (model.Finding.InTransit);
+	// the rest of Critical are signatures
+	Transit int `json:"transit"`
 }
 
 // Count tallies findings whose levels are already set for the profile.
@@ -154,6 +157,9 @@ func Count(fs []model.Finding) Counts {
 		switch f.Level {
 		case model.LevelCritical:
 			c.Critical++
+			if f.InTransit() {
+				c.Transit++
+			}
 		case model.LevelHigh:
 			c.High++
 			if f.Location.Endpoint != "" {
@@ -221,7 +227,11 @@ func NextSteps(profile string, c Counts) []string {
 	if c.Critical > 0 {
 		x := c
 		x.Critical = 0
-		out = append(out, fmt.Sprintf("Replace %d quantum-vulnerable %s of RSA, ECC or Diffie-Hellman to reach %s.", c.Critical, plural(c.Critical, "use", "uses"), Of(x)))
+		step := fmt.Sprintf("Replace %d quantum-vulnerable %s of RSA, ECC or Diffie-Hellman to reach %s.", c.Critical, plural(c.Critical, "use", "uses"), Of(x))
+		if sig := c.Critical - c.Transit; c.Transit > 0 && sig > 0 {
+			step = strings.TrimSuffix(step, ".") + fmt.Sprintf(": first the %d that may protect data (key exchange or encryption: data recorded today can be decrypted later), then the %d %s.", c.Transit, sig, plural(sig, "signature", "signatures"))
+		}
+		out = append(out, step)
 		c = x
 	}
 	if c.Medium > 0 {

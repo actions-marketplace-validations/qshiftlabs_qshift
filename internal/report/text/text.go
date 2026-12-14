@@ -61,6 +61,9 @@ func Write(w io.Writer, res *model.ScanResult) error {
 	if err != nil {
 		return err
 	}
+	if tr, sig := res.TransitSplit(); tr+sig > 0 {
+		fmt.Fprintf(w, "Quantum-vulnerable: %d may protect data (key exchange or encryption: fix first, data recorded today can be decrypted later), %d only sign (can follow)\n", tr, sig)
+	}
 	if lines := res.Coverage.Lines(); len(lines) > 0 {
 		fmt.Fprintf(w, "Coverage: %s\n", lines[0])
 		for _, l := range lines[1:] {

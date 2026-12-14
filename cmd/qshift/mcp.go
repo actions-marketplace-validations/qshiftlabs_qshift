@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -174,14 +175,47 @@ var mcpTools = []mcpTool{
 		OutputSchema: findingsSchema,
 		Annotations:  readOnly(true),
 	},
+	{
+		Name:  "logs",
+		Title: "Post-quantum share of a server's clients, from its access log",
+		Description: "Read local web server access logs (nginx with $ssl_curve and $ssl_curves in its log_format, or any log whose lines " +
+			"carry the TLS group name or hex id such as 0x11ec) and count how many connections got post-quantum key exchange, " +
+			"which classic groups the rest got, how many clients offered post-quantum, and which clients (browser and version, " +
+			"curl, Go, Python, Java, bots) are still classic. .gz files are read too. Nothing leaves the computer.",
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+			"paths": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "maxItems": maxLogFiles, "description": "log files: absolute, ~/..., or relative to where qshift runs"},
+			"top":   intProp("client families to list, default 10"),
+		}, "required": []string{"paths"}},
+		OutputSchema: object(map[string]any{
+			"lines":       intProp("lines read"),
+			"withGroup":   intProp("lines that named the group the connection got"),
+			"postQuantum": intProp("connections with a post-quantum or hybrid group"),
+			"groups": map[string]any{"type": "array", "items": object(map[string]any{
+				"name":  strProp("group, e.g. X25519MLKEM768 or x25519"),
+				"kind":  map[string]any{"type": "string", "enum": []string{"pq", "classic"}},
+				"count": intProp("connections"),
+			}, "name", "kind", "count")},
+			"offered":            intProp("lines that logged the groups the client offered"),
+			"offeredPostQuantum": intProp("of those, clients that offered a post-quantum group"),
+			"clients": map[string]any{"type": "array", "items": object(map[string]any{
+				"name":        strProp("client family from the User-Agent"),
+				"total":       intProp("connections"),
+				"postQuantum": intProp("connections with a post-quantum group"),
+				"classic":     intProp("connections with a classic group"),
+			}, "name", "total", "postQuantum", "classic")},
+		}, "lines", "withGroup", "postQuantum", "groups"),
+		Annotations: readOnly(false),
+	},
 }
+
+const maxLogFiles = 20
 
 func readOnly(openWorld bool) map[string]any {
 	return map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": openWorld}
 }
 
 // cmdMCP serves the Model Context Protocol over stdin and stdout, so an AI coding tool can run scan,
-// explain, probe and deadlines. Messages are JSON-RPC 2.0, one per line.
+// explain, probe, deadlines and logs. Messages are JSON-RPC 2.0, one per line.
 func cmdMCP(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		fmt.Fprintln(stderr, "usage: qshift mcp (started by an MCP client, talks on stdin and stdout)")
@@ -291,7 +325,8 @@ func mcpHandle(req mcpRequest) (any, *mcpError) {
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "qshift", "version": version},
 			"instructions": "qshift finds cryptography that a quantum computer will break (RSA, ECC, Diffie-Hellman) and " +
-				"cryptography that is weak today. Use scan on a project folder, explain on a rule id from a finding, probe on a server.",
+				"cryptography that is weak today. Use scan on a project folder, explain on a rule id from a finding, probe on a server, " +
+				"logs on a web server access log to see how many clients already get post-quantum key exchange.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -388,6 +423,16 @@ func structured(tool string, args []string, jsonPath string, code int, text stri
 			d.Items = []deadlines.Item{}
 		}
 		return map[string]any{"checked": d.Checked, "items": d.Items}
+	case "logs":
+		var out bytes.Buffer
+		if toolRunner(append([]string{"logs", "--format=json"}, args[1:]...), &out, io.Discard) == exitError {
+			return nil
+		}
+		var r map[string]any
+		if json.Unmarshal(out.Bytes(), &r) != nil {
+			return nil
+		}
+		return r
 	}
 	return nil
 }
@@ -475,6 +520,8 @@ func mcpArgs(tool string, raw json.RawMessage) ([]string, error) {
 		Where   string   `json:"where"`
 		Kind    string   `json:"kind"`
 		All     bool     `json:"all"`
+		Paths   []string `json:"paths"`
+		Top     int      `json:"top"`
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &a); err != nil {
@@ -525,6 +572,26 @@ func mcpArgs(tool string, raw json.RawMessage) ([]string, error) {
 			}
 		}
 		return append(profile([]string{"probe", "--format", "text"}), a.Targets...), nil
+	case "logs":
+		if len(a.Paths) == 0 {
+			return nil, fmt.Errorf("paths is required: a list such as [\"/var/log/nginx/pq.log\"]")
+		}
+		if len(a.Paths) > maxLogFiles {
+			return nil, fmt.Errorf("at most %d files per call, got %d", maxLogFiles, len(a.Paths))
+		}
+		args := []string{"logs"}
+		if a.Top > 0 {
+			args = append(args, "--top", strconv.Itoa(a.Top))
+		}
+		args = append(args, "--")
+		for _, p := range a.Paths {
+			//stdin carries the MCP messages, so "-" is not a log here
+			if p == "" || p == "-" {
+				return nil, fmt.Errorf("bad path %q: name a log file", p)
+			}
+			args = append(args, expandHome(p))
+		}
+		return args, nil
 	}
 	return nil, fmt.Errorf("unknown tool %q", tool)
 }

@@ -59,6 +59,7 @@ qshift probe TARGET...             # live servers: host[:port] or tls://host:por
 qshift explain RULE-ID             # what a finding means and how to fix it
 qshift fix [path] [--write]        # rewrite weak TLS lines in server configs (shows the change; --write changes the files)
 qshift diff OLD.json NEW.json      # what is new, what is fixed, better or worse (--fail-on LEVEL for new findings)
+qshift logs access.log [more.gz]   # which TLS groups the clients got (nginx $ssl_curve): post-quantum share, classic clients (see Access logs)
 qshift rules list [--language python]
 qshift serve --listen 127.0.0.1:8080 # plain HTTP service the website's free server check calls; put TLS in front of it
   --ports 443,8443,22 --max 4      # needs QSHIFT_PROBE_TOKEN; GET /v1/probe?target=HOST&profile=cnsa2
@@ -230,6 +231,8 @@ Every run ends with a grade and what to fix next:
 | A | one to three medium findings |
 | A+ | none of the above: everything that can be fixed is at the strength of the profile |
 
+Quantum-vulnerable findings are split in the summary and the next step: the ones that may protect data (key exchange or encryption, also RSA that could be used either way) come first, because traffic recorded today can be decrypted once a quantum computer exists; signatures can follow, since they can be forged only once a quantum computer exists and nothing recorded today becomes readable through them. The website's "Protect data in transit" and "Move signatures" sections use the same rule.
+
 Suppressed findings do not count. `--profile cnsa2` (default) follows NSA CNSA 2.0: only ML-KEM-1024 and ML-DSA-87 are ok. `--profile nist` follows NIST IR 8547: every NIST standardized ML-KEM, ML-DSA and SLH-DSA parameter set, and the hybrid groups built on ML-KEM, are ok. `--profile eu` follows the ECCG Agreed Cryptographic Mechanisms 3.0 (December 2026), the list EU certification uses: ML-KEM-768 or -1024 (the ACM says in a hybrid with a classical key exchange, as X25519MLKEM768 does), ML-DSA-65 or -87, SLH-DSA, LMS, XMSS and FrodoKEM-976 or -1344 are ok; ML-KEM-512 and ML-DSA-44 stay below the profile. The website applies the same rules to uploaded results (`web/src/lib/grade.ts`); `testdata/grade/cases.json` is run by the tests of both.
 
 ## Server config files
@@ -305,6 +308,19 @@ steps:
 ```
 
 The repository must allow it under Settings, Actions, General: "Allow GitHub Actions to create and approve pull requests"; without it the branch is pushed and the step only warns. Inputs: `fix-openssl35: true` passes `--openssl35`.
+
+## Access logs: who gets post-quantum key exchange
+
+`qshift logs` reads a server's access log and counts the TLS group each connection got: how many are post-quantum (X25519MLKEM768 and the other hybrids), which classic groups the rest got, and which clients (browser and version, curl, Go, Python, Java, bots) are still classic. It answers "can we turn it on without breaking anyone?" with your own traffic. Reads several files, `.gz` files and `-` for stdin; `--format json`; nothing leaves your computer.
+
+nginx logs the group with `$ssl_curve` (1.21.5 or newer) and the groups the client offered with `$ssl_curves`:
+
+```nginx
+log_format pq '$remote_addr [$time_local] "$request" $status "$http_user_agent" $ssl_protocol $ssl_curve $ssl_curves';
+access_log /var/log/nginx/pq.log pq;
+```
+
+nginx writes groups its OpenSSL cannot name as hex ids (nginx 1.26 with OpenSSL 3.5 writes `0x11ec` for X25519MLKEM768); qshift reads both. Any other log works when its lines carry the group name or id.
 
 ## Dependencies
 
@@ -388,7 +404,7 @@ Without pre-commit, put `qshift scan --staged --fail-on high` in `.git/hooks/pre
 
 ## AI coding tools (MCP)
 
-`qshift mcp` is a Model Context Protocol server on stdin and stdout, so an AI coding tool can scan the project it works on, explain a finding, check a server and look up deadlines. Tools: `scan` (a folder, one file or a saved container image; profile, test code, staged files), `explain` (a rule id), `probe` (up to 20 live servers) and `deadlines` (post-quantum dates of governments, standards bodies and vendors, each with its source; also `qshift deadlines` on the command line). Each tool declares an output schema and returns its result twice: as text for the model to read and as typed JSON (`structuredContent`: grade, counts by level and up to 100 findings with rule id, file and line for `scan` and `probe`). It writes no files (an image is unpacked to a temporary folder that is removed after the scan) and runs on your computer; nothing goes to us. Add it in the MCP settings of your tool:
+`qshift mcp` is a Model Context Protocol server on stdin and stdout, so an AI coding tool can scan the project it works on, explain a finding, check a server, look up deadlines and read a server's access logs. Tools: `scan` (a folder, one file or a saved container image; profile, test code, staged files), `explain` (a rule id), `probe` (up to 20 live servers), `deadlines` (post-quantum dates of governments, standards bodies and vendors, each with its source; also `qshift deadlines` on the command line) and `logs` (how many of a server's clients got post-quantum key exchange, from up to 20 local access logs; also `qshift logs`). Each tool declares an output schema and returns its result twice: as text for the model to read and as typed JSON (`structuredContent`: grade, counts by level and up to 100 findings with rule id, file and line for `scan` and `probe`). It writes no files (an image is unpacked to a temporary folder that is removed after the scan) and runs on your computer; nothing goes to us. Add it in the MCP settings of your tool:
 
 ```json
 {"mcpServers": {"qshift": {"command": "qshift", "args": ["mcp"]}}}
