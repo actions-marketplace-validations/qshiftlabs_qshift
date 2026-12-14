@@ -319,7 +319,7 @@ var preprocessorRe = regexp.MustCompile(`^#\s*(if|ifdef|ifndef|elif|elifdef|elif
 var directivePrefix = map[string]string{"go": "//go:"}
 
 // Generated or bundled files skipped by name suffix.
-var ignoreSuffixes = []string{".min.js", ".d.ts", ".pb.go", "_generated.go", ".designer.cs", ".g.cs", ".pb.h", ".pb.cc",
+var ignoreSuffixes = []string{".min.js", "-min.js", ".d.ts", ".pb.go", "_generated.go", ".designer.cs", ".g.cs", ".pb.h", ".pb.cc",
 	//Dart code generators (json_serializable, freezed, mockito, protobuf, auto_route)
 	".g.dart", ".freezed.dart", ".mocks.dart", ".pb.dart", ".gr.dart"}
 

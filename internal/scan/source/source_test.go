@@ -461,6 +461,19 @@ func TestDefaultIgnores(t *testing.T) {
 	}
 }
 
+func TestIgnoredSuffix(t *testing.T) {
+	for _, n := range []string{"app.min.js", "jsrsasign-all-min.js", "x.pb.go"} {
+		if !hasIgnoredSuffix(n) {
+			t.Errorf("%s should be skipped", n)
+		}
+	}
+	for _, n := range []string{"admin.js", "keygen-admin.js", "min.js"} {
+		if hasIgnoredSuffix(n) {
+			t.Errorf("%s should be scanned", n)
+		}
+	}
+}
+
 func TestIsTestFile(t *testing.T) {
 	yes := []string{"tls_test.go", "test_crypto.py", "crypto_test.py", "conftest.py", "auth.test.ts", "auth.spec.js", "KeyTest.java", "KeyTests.java", "KeyIT.java", "CryptoTests.cs", "rsa_test.c", "ssl_unittest.cc", "kem_tests.cpp",
 		"KeyTest.kt", "SigningTests.swift", "key_spec.rb", "test_key.rb", "gen-test-certs.sh", "test.sh", "run_tests.sh", "test-cmd.sh",
@@ -989,6 +1002,20 @@ var ruleCases = []ruleCase{
 	{"js elliptic", "a.js", "javascript", "const EC = require('elliptic').ec;\nconst ec = new EC('secp256k1');\n", []string{"js-elliptic"}, model.LevelCritical},
 	{"js forge rsa", "a.js", "javascript", "const forge = require('node-forge');\nconst kp = forge.pki.rsa.generateKeyPair({bits: 2048});\n", []string{"js-node-forge-rsa"}, model.LevelCritical},
 	{"js tweetnacl", "a.js", "javascript", "const nacl = require('tweetnacl');\nconst kp = nacl.box.keyPair();\n", []string{"js-tweetnacl"}, model.LevelCritical},
+	{"js jsrsasign rsa", "a.js", "javascript", "const rs = require('jsrsasign');\nconst kp = rs.KEYUTIL.generateKeypair(\"RSA\", 2048);\n", []string{"js-jsrsasign"}, model.LevelCritical},
+	{"js jsrsasign jws", "a.js", "javascript", "import { KJUR } from 'jsrsasign';\nconst t = KJUR.jws.JWS.sign('ES256', header, payload, key);\n", []string{"js-jsrsasign"}, model.LevelCritical},
+	{"js node-rsa", "a.js", "javascript", "const NodeRSA = require('node-rsa');\nconst key = new NodeRSA({b: 2048});\n", []string{"js-node-rsa"}, model.LevelCritical},
+	{"js openpgp default key", "a.mjs", "javascript", "import * as openpgp from 'openpgp';\nconst { privateKey } = await openpgp.generateKey({ userIDs: [{ name: 'a' }] });\n", []string{"js-openpgp-classic-key"}, model.LevelCritical},
+	{"js openpgp pqc key", "a.mjs", "javascript", "import * as openpgp from 'openpgp';\nconst k = await openpgp.generateKey({ type: 'pqc', userIDs: [{ name: 'a' }] });\n", nil, ""},
+	{"js webcrypto generateKey is not openpgp", "a.mjs", "javascript", "import * as openpgp from 'openpgp';\nconst k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);\n", nil, ""},
+	{"js ssh2 keygen", "a.js", "javascript", "const { utils } = require('ssh2');\nconst kp = utils.generateKeyPairSync('rsa', { bits: 2048 });\n", []string{"js-ssh2-classic-key"}, model.LevelCritical},
+	{"js selfsigned", "a.js", "javascript", "const selfsigned = require('selfsigned');\nconst pems = selfsigned.generate(attrs, { keySize: 2048, days: 365 });\n", []string{"js-selfsigned"}, model.LevelCritical},
+	{"js own generate function is not selfsigned", "a.js", "javascript", "const selfsigned = require('selfsigned');\nfunction generate(opts) { return opts; }\n", nil, ""},
+	{"js libsodium box", "a.js", "javascript", "const sodium = require('libsodium-wrappers');\nawait sodium.ready;\nconst kp = sodium.crypto_box_keypair();\n", []string{"js-libsodium-classic"}, model.LevelCritical},
+	{"js libsodium wrapper method definition", "a.js", "javascript", "const sodium = require('libsodium-wrappers');\nclass W {\n  async crypto_box_seal(plaintext, pk) {\n    return 1;\n  }\n}\n", nil, ""},
+	{"js libsodium secretbox is fine", "a.js", "javascript", "const sodium = require('libsodium-wrappers');\nconst c = sodium.crypto_secretbox_easy(msg, nonce, key);\n", nil, ""},
+	{"js jwe rsa-oaep", "a.ts", "javascript", "import { CompactEncrypt } from 'jose';\nconst jwe = await new CompactEncrypt(data).setProtectedHeader({ alg: 'RSA-OAEP-256', enc: 'A256GCM' }).encrypt(pub);\n", []string{"js-jwe-classic-key"}, model.LevelCritical},
+	{"js jwe direct key is fine", "a.ts", "javascript", "import { CompactEncrypt } from 'jose';\nconst jwe = await new CompactEncrypt(data).setProtectedHeader({ alg: 'dir', enc: 'A256GCM' }).encrypt(secret);\n", nil, ""},
 	{"js glob string is not a comment", "a.js", "javascript", "const crypto = require('crypto');\nconst glob = \"src/**/*.js\";\nconst h = crypto.createHash('md5');\n", []string{"js-node-weak-hash"}, ""},
 
 	//php
