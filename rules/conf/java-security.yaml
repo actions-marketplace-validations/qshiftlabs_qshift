@@ -55,3 +55,17 @@ finding:
   confidence: high
   cnsa2: "Below CNSA 2.0, which wants AES-256."
   fix: "Set crypto.policy=unlimited (the default since Java 8u161)."
+---
+id: conf-java-rsa-floor-lowered
+language: conf
+description: Java disabledAlgorithms that accepts RSA keys under 1024 bits (the JDK default refuses them)
+match:
+  patterns:
+    - '(?i)\bRSA\s+keySize\s*<\s*([1-9]\d{0,2})\s*(,|\\|"|$)'
+finding:
+  algorithm: RSA (under 1024 bits)
+  primitive: signature
+  level: high
+  confidence: high
+  cnsa2: "Weak today: RSA keys this small can be factored now."
+  fix: "Keep the JDK default RSA keySize < 1024 or raise it to RSA keySize < 2048."

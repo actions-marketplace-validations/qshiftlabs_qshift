@@ -365,3 +365,17 @@ finding:
   confidence: high
   cnsa2: "Quantum-vulnerable key type. CNSA 2.0 replacements: ML-DSA-87, ML-KEM-1024."
   fix: "Store new keys as PKCS#8 (x509.MarshalPKCS8PrivateKey) so ML-DSA and ML-KEM keys fit the same code."
+---
+id: go-godebug-weak
+language: go
+description: GODEBUG setting that lets weak crypto back into crypto/tls or crypto/x509 (RSA under 1024 bits, SHA-1 certificates, RSA key exchange, 3DES, TLS 1.0 servers)
+match:
+  patterns:
+    - '\b(rsa1024min=0|x509sha1=1|tlsrsakex=1|tls3des=1|tls10server=1)\s*($|["''`,])'
+finding:
+  algorithm: weak legacy crypto (GODEBUG)
+  primitive: protocol
+  level: high
+  confidence: high
+  cnsa2: "Weak today: Go turned these off by default because they can be broken or forged now, years before a quantum computer."
+  fix: "Remove the setting (//go:debug, go.mod godebug, GODEBUG env) and fix the peer that needed it: a 2048-bit or larger RSA key, a SHA-256 certificate, ECDHE key exchange, AES-GCM, TLS 1.2 or later."

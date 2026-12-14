@@ -1,6 +1,6 @@
 # qshift
 
-[![PQC readiness](https://qshiftlabs.com/badge/hello-fr2t2/qshiftlabs/qshift.svg)](https://qshiftlabs.com/v/hello-fr2t2/qshiftlabs/qshift)
+[![PQC readiness](https://qshiftlabs.com/badge/hello-fr2t2/qshiftlabs/qshift.svg)](https://qshiftlabs.com/v/hello-fr2t2/qshiftlabs/qshift) [![Post-quantum key exchange of qshiftlabs.com](https://qshiftlabs.com/badge/qshiftlabs.com.svg)](https://qshiftlabs.com/badge/qshiftlabs.com)
 
 Post-quantum readiness scanner by QShift Labs. `qshift` finds quantum-vulnerable and weak cryptography in your code, shows what to replace it with, and grades it against CNSA 2.0.
 
@@ -136,7 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: qshiftlabs/qshift@v0.2.47
+      - uses: qshiftlabs/qshift@v0.2.48
         with:
           fail-on: high          # fail on weak crypto; critical also fails on RSA/ECC
 ```
@@ -185,7 +185,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.47
+    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.48
     secrets:
       upload-key: ${{ secrets.QSHIFT_KEY }}
 ```
@@ -299,7 +299,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v5
-  - uses: qshiftlabs/qshift@v0.2.47
+  - uses: qshiftlabs/qshift@v0.2.48
     with:
       fix-pr: true
 ```
@@ -379,7 +379,7 @@ Patterns work as in `.gitignore`: a name without `/` matches at any depth, `**` 
 ```yaml
 repos:
   - repo: https://github.com/qshiftlabs/qshift
-    rev: v0.2.47
+    rev: v0.2.48
     hooks:
       - id: qshift
 ```

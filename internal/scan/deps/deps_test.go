@@ -281,12 +281,26 @@ func TestParsersEdgeCases(t *testing.T) {
 			t.Fatalf("got %+v", f.extra)
 		}
 	})
+	t.Run("godebug weak settings", func(t *testing.T) {
+		src := []byte("module m\n\ngo 1.25\n\ngodebug (\n\tx509sha1=1\n\trsa1024min=1\n)\n")
+		f := &file{lines: splitLines(src)}
+		parseGoMod(f, src)
+		if len(f.extra) != 1 || f.extra[0].RuleID != GodebugWeakRule || f.extra[0].Location.Line != 6 || f.extra[0].Level != model.LevelHigh {
+			t.Fatalf("go.mod: got %+v", f.extra)
+		}
+		env := "ENV GODEBUG=tlsrsakex=1,tlsmlkem=0\n"
+		f = &file{lines: splitLines([]byte(env))}
+		parseGodebugEnv(f, []byte(env))
+		if len(f.extra) != 2 || f.extra[0].RuleID != GodebugRule || f.extra[1].RuleID != GodebugWeakRule || f.extra[1].Location.Line != 1 {
+			t.Fatalf("env: got %+v", f.extra)
+		}
+	})
 	t.Run("godebug env", func(t *testing.T) {
 		cases := map[string]int{
 			"FROM golang:1.25\nENV GODEBUG=tlsmlkem=0\n":                                    2,
-			"env:\n  - name: GODEBUG\n    value: \"x509sha1=1,tlsmlkem=0\"\n":               3,
+			"env:\n  - name: GODEBUG\n    value: \"tlsrsakex=0,tlsmlkem=0\"\n":              3,
 			"GODEBUG=tlssecpmlkem=0\n":                                                      1,
-			"# GODEBUG=tlsmlkem=0 was needed for the old proxy\nGODEBUG=x509sha1=1\n":       0,
+			"# GODEBUG=tlsmlkem=0 was needed for the old proxy\nGODEBUG=tlsrsakex=0\n":      0,
 			"notes: remove tlsmlkem=0 / tlssecpmlkem=0 once the proxy is fixed\nother: 1\n": 0,
 		}
 		for src, line := range cases {

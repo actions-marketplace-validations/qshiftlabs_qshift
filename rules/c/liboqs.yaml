@@ -86,3 +86,21 @@ finding:
   confidence: high
   cnsa2: "Quantum-vulnerable signature. A large quantum computer could take the private key from any public key seen on chain."
   fix: "No drop-in replacement on chain; follow your chain's post-quantum plans and use ML-DSA-87 for signatures outside the chain."
+---
+id: c-hqc
+language: c
+description: HQC key encapsulation (liboqs or PQClean)
+match:
+  requires_import:
+    - "oqs/"
+    - "hqc"
+  patterns:
+    - '\bOQS_KEM_alg_hqc_(128|192|256)\b'
+    - '\bPQCLEAN_HQC\w*_crypto_kem_\w+\s*\('
+finding:
+  algorithm: HQC
+  primitive: kem
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, but not a CNSA 2.0 algorithm: CNSA 2.0 key establishment is ML-KEM-1024. HQC is the second KEM NIST chose (2025), as a backup to ML-KEM; its standard (FIPS 207) is not final yet."
+  fix: "Fine against quantum attacks. For National Security Systems use ML-KEM-1024; keep HQC as a second KEM next to ML-KEM, not instead of it, until FIPS 207 is final."

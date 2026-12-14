@@ -20,22 +20,37 @@ const GoDirectiveRule = "go-mod-pq-tls-off"
 // GodebugRule is the source rule reused for GODEBUG settings in go.mod.
 const GodebugRule = "go-godebug-pq-off"
 
+// GodebugWeakRule is the source rule for GODEBUG settings that let weak crypto back in.
+const GodebugWeakRule = "go-godebug-weak"
+
 var (
 	goLine         = regexp.MustCompile(`^go\s+(\d+(?:\.\d+)*)`)
 	goRequire      = regexp.MustCompile(`^(?:require\s+)?([A-Za-z0-9._~/-]+\.[A-Za-z0-9._~/-]+)\s+(v[0-9][^\s]*)`)
 	goDebugDefault = regexp.MustCompile(`\bdefault=go(\d+(?:\.\d+)*)\b`)
 	//fallback when no rule set is given; the same pattern as the go-godebug-pq-off rule
 	goGodebugPQ = regexp.MustCompile("\\btls(secp)?mlkem=0\\s*($|[\"'`,])")
+	//fallback, the same pattern as the go-godebug-weak rule
+	goGodebugWeak = regexp.MustCompile("\\b(rsa1024min=0|x509sha1=1|tlsrsakex=1|tls3des=1|tls10server=1)\\s*($|[\"'`,])")
 )
 
-// godebugOff reports a GODEBUG setting that switches off hybrid ML-KEM, matched with the source rule when there is one
-func (f *file) godebugOff(line string) bool {
-	if f.set != nil {
-		if r := f.set.Get(GodebugRule); r != nil {
-			return r.MatchLine(line) >= 0
+// godebugRules returns the GODEBUG rules a setting line matches, with the source rules when there are some
+func (f *file) godebugRules(line string) []string {
+	var ids []string
+	for _, g := range []struct {
+		id       string
+		fallback *regexp.Regexp
+	}{{GodebugRule, goGodebugPQ}, {GodebugWeakRule, goGodebugWeak}} {
+		hit := g.fallback.MatchString(line)
+		if f.set != nil {
+			if r := f.set.Get(g.id); r != nil {
+				hit = r.MatchLine(line) >= 0
+			}
+		}
+		if hit {
+			ids = append(ids, g.id)
 		}
 	}
-	return goGodebugPQ.MatchString(line)
+	return ids
 }
 
 // classicKex is a dependency config finding about TLS key exchange that stays classic
@@ -59,7 +74,11 @@ func (f *file) oldGoDefault(v, what string, line int) {
 func parseGodebugEnv(f *file, _ []byte) {
 	for i, raw := range f.lines {
 		t := strings.TrimSpace(raw)
-		if strings.HasPrefix(t, "#") || !strings.Contains(t, "mlkem=0") {
+		if strings.HasPrefix(t, "#") || !strings.Contains(t, "=0") && !strings.Contains(t, "=1") {
+			continue
+		}
+		ids := f.godebugRules(t)
+		if len(ids) == 0 {
 			continue
 		}
 		//the setting is on the GODEBUG line, or on the value line under name: GODEBUG in YAML
@@ -67,8 +86,10 @@ func parseGodebugEnv(f *file, _ []byte) {
 		for j := i - 1; j >= 0 && j >= i-2 && !near; j-- {
 			near = strings.Contains(f.lines[j], "GODEBUG")
 		}
-		if near && f.godebugOff(t) {
-			f.godebug(i + 1)
+		for _, id := range ids {
+			if near {
+				f.godebug(id, i+1)
+			}
 		}
 	}
 }
@@ -99,8 +120,8 @@ func parseGoMod(f *file, _ []byte) {
 			if m := goDebugDefault.FindStringSubmatch(t); m != nil {
 				f.oldGoDefault(m[1], "godebug default=go"+m[1], i+1)
 			}
-			if f.godebugOff(t) {
-				f.godebug(i + 1)
+			for _, id := range f.godebugRules(t) {
+				f.godebug(id, i+1)
 			}
 		case block == "require" || strings.HasPrefix(t, "require "):
 			if m := goRequire.FindStringSubmatch(t); m != nil {
@@ -110,14 +131,20 @@ func parseGoMod(f *file, _ []byte) {
 	}
 }
 
-// godebug reports tlsmlkem=0 in go.mod with the same rule as in source files
-func (f *file) godebug(line int) {
+// godebug reports a GODEBUG setting in go.mod or an env file with the same rule as in source files
+func (f *file) godebug(id string, line int) {
 	fd := classicKex(GodebugRule, model.LevelCritical, "high")
 	fd.Description = "GODEBUG setting that switches off hybrid ML-KEM in crypto/tls"
 	fd.CNSA2 = "Disables the post-quantum hybrid key exchange. CNSA 2.0 key establishment: ML-KEM-1024."
 	fd.Fix = "Remove tlsmlkem=0 / tlssecpmlkem=0 (//go:debug, go.mod godebug, GODEBUG env) once peers are fixed."
+	if id == GodebugWeakRule {
+		fd = model.Finding{RuleID: id, Kind: model.KindConfig, Algorithm: "weak legacy crypto (GODEBUG)", Primitive: "protocol", Level: model.LevelHigh, Confidence: "high"}
+		fd.Description = "GODEBUG setting that lets weak crypto back into crypto/tls or crypto/x509"
+		fd.CNSA2 = "Weak today: Go turned these off by default because they can be broken or forged now."
+		fd.Fix = "Remove the setting and fix the peer that needed it."
+	}
 	if f.set != nil {
-		if r := f.set.Get(GodebugRule); r != nil {
+		if r := f.set.Get(id); r != nil {
 			fd.Algorithm, fd.Primitive, fd.Level = r.Finding.Algorithm, r.Finding.Primitive, r.Level()
 			fd.Confidence, fd.Description, fd.CNSA2, fd.Fix = r.Finding.Confidence, r.Description, r.Finding.CNSA2, r.Finding.Fix
 		}

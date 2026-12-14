@@ -15,10 +15,11 @@ finding:
 ---
 id: conf-openssl-seclevel-0
 language: conf
-description: OpenSSL security level 0 (allows SHA-1 signatures, small keys and old protocols)
+description: OpenSSL security level 0 in openssl.cnf or a web server cipher list (allows SHA-1 signatures, small keys and old protocols)
 match:
   patterns:
     - '(?i)^\s*CipherString\s*=.*@SECLEVEL=0\b'
+    - '(?i)^\s*(ssl_ciphers|proxy_ssl_ciphers|SSLCipherSuite|SSLProxyCipherSuite|ssl-default-(bind|server)-ciphers|ciphers)\b.*@SECLEVEL=0\b'
 finding:
   algorithm: SHA-1/small keys
   primitive: signature

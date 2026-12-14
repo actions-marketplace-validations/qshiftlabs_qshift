@@ -245,6 +245,10 @@ func capital(s string) string {
 // (blog.google/security/keeping-https-connections-safe-in-chrome, 2026-12-03)
 const ChromeDistrustP256 = "2027-03-15"
 
+// WindowsDistrustP256Root is when Windows stops trusting ECDSA P-256 root certificates, Edge follows on ChromeDistrustP256
+// (Microsoft Trusted Root Program announcement, 2026-12-04)
+const WindowsDistrustP256Root = "2027-02-23"
+
 // lifetimeSteps are the most days a publicly trusted TLS certificate may last, by issue date
 // (CA/Browser Forum ballot SC-081, Baseline Requirements 6.3.2)
 var lifetimeSteps = []struct {
@@ -333,7 +337,12 @@ func ChromeP256CA(chain []*x509.Certificate, loc model.Location) []model.Finding
 		f.RuleID, f.Level, f.Algorithm, f.KeySize, f.Cert = "cert-ca-p256-chrome", model.LevelMedium, in.KeyAlg, in.KeyBits, &in
 		f.Snippet = "CA certificate: " + in.Subject
 		f.Description = "The certificate chains to a certificate authority with an ECDSA P-256 key (" + in.Subject + "): Chrome stops trusting these on " + ChromeDistrustP256 + " and shows a full-page warning"
-		f.Fix = "Get a certificate from a CA whose keys are ECDSA P-384 or RSA (ask your CA or hosting provider for such a chain) and install it before " + ChromeDistrustP256 + "."
+		by := ChromeDistrustP256
+		if selfSigned(c) {
+			f.Description += "; this is the root, and Windows stops trusting P-256 roots on " + WindowsDistrustP256Root + ", Edge on " + ChromeDistrustP256
+			by = WindowsDistrustP256Root
+		}
+		f.Fix = "Get a certificate from a CA whose keys are ECDSA P-384 or RSA (ask your CA or hosting provider for such a chain) and install it before " + by + "."
 		out = append(out, f)
 	}
 	return out

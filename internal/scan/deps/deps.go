@@ -270,7 +270,7 @@ func ScanFiles(list []walk.File, set *rules.Set, opts Options) ([]model.Finding,
 	walk.Read(wanted, maxFileBytes, opts.OnSkip, func(wf walk.File, content []byte) {
 		parse := parserFor(wf.Rel)
 		if parse == nil {
-			if !bytes.Contains(content, []byte("mlkem=0")) {
+			if !bytes.Contains(content, []byte("GODEBUG")) {
 				return
 			}
 			parse = parseGodebugEnv

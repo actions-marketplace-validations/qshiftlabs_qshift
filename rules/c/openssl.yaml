@@ -231,3 +231,18 @@ finding:
   confidence: medium
   cnsa2: "CNSA 2.0 parameter set."
   fix: "None needed."
+---
+id: c-openssl-seclevel-0
+language: c
+description: OpenSSL security level 0 (accepts any key size, MD5 and SHA-1 signatures, export ciphers)
+match:
+  patterns:
+    - '\bSSL(_CTX)?_set_security_level\s*\(\s*[^,()]+,\s*0\s*\)'
+    - '"[^"]*@SECLEVEL=0[^"]*"'
+finding:
+  algorithm: any key size (security level 0)
+  primitive: protocol
+  level: high
+  confidence: high
+  cnsa2: "Weak today: level 0 lets in RSA and DH keys of any size and broken signature hashes."
+  fix: "Leave the default (level 1 or 2) or set level 2 or higher, and fix the peer that needed level 0."

@@ -175,3 +175,19 @@ finding:
   confidence: high
   cnsa2: "CNSA 2.0 levels (hybrid with a classic curve)."
   fix: "None needed."
+---
+id: go-hqc
+language: go
+description: HQC key encapsulation (liboqs-go)
+match:
+  requires_import:
+    - 'github.com/open-quantum-safe/liboqs-go'
+  patterns:
+    - '"HQC-(128|192|256)"'
+finding:
+  algorithm: HQC
+  primitive: kem
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, but not a CNSA 2.0 algorithm: CNSA 2.0 key establishment is ML-KEM-1024. HQC is the second KEM NIST chose (2025), as a backup to ML-KEM; its standard (FIPS 207) is not final yet."
+  fix: "Fine against quantum attacks. For National Security Systems use ML-KEM-1024; keep HQC as a second KEM next to ML-KEM, not instead of it, until FIPS 207 is final."

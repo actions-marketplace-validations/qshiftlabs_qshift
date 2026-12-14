@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -104,6 +105,14 @@ func TestChromeP256CA(t *testing.T) {
 	fs := ChromeP256CA(chain, model.Location{Endpoint: "tls://h:443"})
 	if len(fs) != 1 || fs[0].RuleID != "cert-ca-p256-chrome" || fs[0].Level != model.LevelMedium {
 		t.Fatalf("want one P-256 CA finding, got %+v", fs)
+	}
+	if !strings.Contains(fs[0].Fix, WindowsDistrustP256Root) || !strings.Contains(fs[0].Description, "Windows") {
+		t.Errorf("self-signed P-256 root should name the Windows date, got %+v", fs[0])
+	}
+	sub := ca(k256, true)
+	sub.RawIssuer = []byte("other issuer")
+	if fs := ChromeP256CA([]*x509.Certificate{sub}, model.Location{}); len(fs) != 1 || !strings.Contains(fs[0].Fix, ChromeDistrustP256) || strings.Contains(fs[0].Description, "Windows") {
+		t.Errorf("P-256 intermediate should name only the Chrome date, got %+v", fs)
 	}
 	if fs := ChromeP256CA(chain[:2], model.Location{}); len(fs) != 0 {
 		t.Errorf("leaf P-256 key and P-384 CA should pass, got %+v", fs)

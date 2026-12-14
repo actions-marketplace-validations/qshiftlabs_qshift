@@ -110,6 +110,10 @@ type Result struct {
 	defaultID uint16
 	// verified is the chain up to the trusted root, when the chain checks out
 	verified []*x509.Certificate
+	// verifiedAll are all trusted paths of the server certificate
+	verifiedAll [][]*x509.Certificate
+	// scts are the SCTs the server sent in the handshake
+	scts [][]byte
 }
 
 // Options control a probe.
@@ -356,7 +360,7 @@ func fetchChain(res *Result, addr string, opts Options) {
 		chains, verr := st.PeerCertificates[0].Verify(x509.VerifyOptions{DNSName: opts.ServerName, Intermediates: inter, CurrentTime: opts.Now})
 		res.Trusted = verr == nil
 		if verr == nil && len(chains) > 0 {
-			res.verified = chains[0]
+			res.verified, res.verifiedAll, res.scts = chains[0], chains, st.SignedCertificateTimestamps
 		}
 		if verr != nil {
 			res.Notes = append(res.Notes, "certificate not trusted: "+verr.Error())
@@ -514,6 +518,7 @@ func (r *Result) Findings(now time.Time) []model.Finding {
 	}
 	if r.Trusted {
 		out = append(out, certs.ChromeP256CA(r.verified, loc)...)
+		out = append(out, certs.ChromeRootLimit(r.verifiedAll, r.scts, loc, now)...)
 		if len(r.chain) > 0 {
 			out = append(out, certs.Lifetime(r.chain[0], loc, now)...)
 		}
