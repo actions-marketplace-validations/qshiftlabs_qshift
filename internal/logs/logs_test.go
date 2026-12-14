@@ -73,6 +73,54 @@ func TestHAProxy(t *testing.T) {
 	}
 }
 
+// what Caddy built from caddyserver/caddy#8407 wrote (tls.curve: 4588 X25519MLKEM768, 29 X25519, 23 P-256),
+// the last line with a group name in its path
+const caddyLog = `{"level":"info","ts":1797254713.1050127,"logger":"http.log.access.log0","msg":"handled request","request":{"remote_ip":"::1","remote_port":"39308","client_ip":"::1","proto":"HTTP/2.0","method":"GET","host":"localhost:9444","uri":"/","headers":{"Accept":["*/*"],"User-Agent":["curl/8 default"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"h2","server_name":"localhost","ech":false,"curve":4588}},"bytes_read":0,"user_id":"","duration":0.000101315,"size":20,"status":200}
+{"level":"info","ts":1797254713.11927,"logger":"http.log.access.log0","msg":"handled request","request":{"remote_ip":"::1","remote_port":"39314","client_ip":"::1","proto":"HTTP/2.0","method":"GET","host":"localhost:9444","uri":"/","headers":{"User-Agent":["curl/8 X25519"],"Accept":["*/*"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"h2","server_name":"localhost","ech":false,"curve":29}},"bytes_read":0,"user_id":"","duration":0.000068346,"size":12,"status":200}
+{"level":"info","ts":1797254713.1325767,"logger":"http.log.access.log0","msg":"handled request","request":{"remote_ip":"::1","remote_port":"39318","client_ip":"::1","proto":"HTTP/2.0","method":"GET","host":"localhost:9444","uri":"/","headers":{"User-Agent":["curl/8 P-256"],"Accept":["*/*"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"h2","server_name":"localhost","ech":false,"curve":23}},"bytes_read":0,"user_id":"","duration":0.000075956,"size":15,"status":200}
+{"level":"info","ts":1797254713.1325767,"logger":"http.log.access.log0","msg":"handled request","request":{"remote_ip":"::1","remote_port":"39318","client_ip":"::1","proto":"HTTP/2.0","method":"GET","host":"localhost:9444","uri":"/docs/x25519mlkem768","headers":{"User-Agent":["curl/8 P-256"],"Accept":["*/*"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"h2","server_name":"localhost","ech":false,"curve":23}},"bytes_read":0,"user_id":"","duration":0.000075956,"size":15,"status":200}
+`
+
+func TestCaddy(t *testing.T) {
+	var s Stats
+	if err := s.Read(strings.NewReader(caddyLog)); err != nil {
+		t.Fatal(err)
+	}
+	s.Done()
+	if s.WithTLS != 4 || s.PQ != 1 || s.Offered != 0 {
+		t.Fatalf("with group %d, pq %d, offered %d", s.WithTLS, s.PQ, s.Offered)
+	}
+	want := map[string]int{"X25519MLKEM768": 1, "x25519": 1, "secp256r1": 2}
+	for _, g := range s.Groups {
+		if want[g.Name] != g.Count {
+			t.Errorf("group %s: %d, want %d", g.Name, g.Count, want[g.Name])
+		}
+	}
+	//a Caddy without the field logs no group: the path is not a group
+	var old Stats
+	_ = old.Read(strings.NewReader(`{"level":"info","ts":1797254713.1050127,"logger":"http.log.access.log0","msg":"handled request","request":{"remote_ip":"::1","remote_port":"39308","client_ip":"::1","proto":"HTTP/2.0","method":"GET","host":"localhost:9444","uri":"/docs/x25519","headers":{"Accept":["*/*"],"User-Agent":["curl/8 old caddy"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"h2","server_name":"localhost","ech":false}},"bytes_read":0,"user_id":"","duration":0.000101315,"size":20,"status":200}`))
+	if old.WithTLS != 0 {
+		t.Errorf("old Caddy line counted as %d with a group", old.WithTLS)
+	}
+	//the placeholder uses Go's names
+	got, _ := groupsOf(`::1 "GET / HTTP/2.0" 200 "curl/8" CurveP256`)
+	if got == nil || got.name != "secp256r1" {
+		t.Errorf("CurveP256 read as %v", got)
+	}
+}
+
+func TestGroupNameInURL(t *testing.T) {
+	for _, l := range []string{
+		`1.2.3.4 - - [14/Dec/2026:10:00:00 +0000] "GET /docs/x25519mlkem768 HTTP/1.1" 200 5 "https://example.com/x25519mlkem768" "Mozilla/5.0 Chrome/131.0" X25519 X25519:secp256r1`,
+		`{"uri":"/x25519mlkem768","referer":"https://a/X25519MLKEM768","ssl_curve":"X25519","ssl_curves":"X25519:secp256r1"}`,
+	} {
+		got, offered := groupsOf(l)
+		if got == nil || got.name != "x25519" || len(offered) != 2 {
+			t.Errorf("%s: got %v, offered %v", l, got, offered)
+		}
+	}
+}
+
 func TestClientOf(t *testing.T) {
 	for ua, want := range map[string]string{
 		"Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0": "Edge 143",

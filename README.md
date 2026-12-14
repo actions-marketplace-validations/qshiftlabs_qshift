@@ -329,7 +329,7 @@ log-format "%ci [%tr] %{+Q}r %ST %{+Q}[capture.req.hdr(0)] %sslv %[ssl_fc_curve]
 http-request capture req.hdr(User-Agent) len 200
 ```
 
-Caddy (2.11) logs the TLS version and cipher but not the group, so its logs cannot be counted yet. Any other log works when its lines carry the group name or id.
+Caddy (2.11) logs the TLS version and cipher but not the group, so its logs cannot be counted yet. A change that adds a numeric `curve` field to the `tls` object of its JSON access log is open (caddyserver/caddy#8407); qshift already reads that field. Any other log works when its lines carry the group name or id.
 
 ## Dependencies
 

@@ -53,12 +53,16 @@ type group struct{ name, kind string }
 var (
 	known = map[string]group{}
 	//names (HAProxy writes them in capitals) and the hex ids nginx prints for groups its OpenSSL cannot name (0x11ec)
-	groupRe   = regexp.MustCompile(`(?i)\b(?:x25519mlkem768|secp256r1mlkem768|secp384r1mlkem1024|mlkem(?:512|768|1024)|x25519kyber768draft00|x25519|x448|secp256r1|prime256v1|secp384r1|secp521r1|ffdhe(?:2048|3072|4096|6144|8192)|0x[0-9a-f]{4})\b`)
+	groupRe   = regexp.MustCompile(`(?i)\b(?:x25519mlkem768|secp256r1mlkem768|secp384r1mlkem1024|mlkem(?:512|768|1024)|x25519kyber768draft00|x25519|x448|secp256r1|prime256v1|secp384r1|secp521r1|ffdhe(?:2048|3072|4096|6144|8192)|curvep(?:256|384|521)|0x[0-9a-f]{4})\b`)
 	quotedRe  = regexp.MustCompile(`"([^"\\]*(?:\\.[^"\\]*)*)"`)
 	uaRe      = regexp.MustCompile(`^[A-Za-z][\w.+-]*/\S`)
 	majorRe   = regexp.MustCompile(`^(\d+)`)
 	requestRe = regexp.MustCompile(`^[A-Z]+ \S+ HTTP/`)
 	hexRunRe  = regexp.MustCompile(`\b[0-9A-Fa-f]{4,256}\b`)
+	//Caddy's JSON access log (tls.curve, a number) once caddyserver/caddy#8065 is in a release
+	//request targets and URLs can hold any text, also a group name (/docs/x25519)
+	urlPartRe  = regexp.MustCompile(`"[A-Z]+ [^"\s]+ HTTP/[^"]*"|"(?:uri|url|request_uri|path|referer|http_referer)"\s*:\s*"(?:[^"\\]|\\.)*"|"https?://[^"]*"`)
+	curveNumRe = regexp.MustCompile(`"curve"\s*:\s*(\d{1,5})\b`)
 )
 
 func init() {
@@ -72,6 +76,8 @@ func init() {
 		known["0x"+strconv.FormatUint(uint64(g.ID)|0x10000, 16)[1:]] = gi
 	}
 	known["prime256v1"] = known["secp256r1"]
+	//Go's CurveID names (Caddy's {http.request.tls.curve} placeholder)
+	known["curvep256"], known["curvep384"], known["curvep521"] = known["secp256r1"], known["secp384r1"], known["secp521r1"]
 	for _, n := range []string{"ffdhe4096", "ffdhe6144", "ffdhe8192"} {
 		known[n] = group{n, tlsprobe.KindClassic}
 	}
@@ -128,6 +134,7 @@ func (s *Stats) line(l string) {
 // groupsOf finds the group a connection got and the list the client offered: groups joined by ":"
 // are a list (nginx $ssl_curves), a group standing alone is the one negotiated ($ssl_curve)
 func groupsOf(l string) (got *group, offered []group) {
+	l = urlPartRe.ReplaceAllString(l, `""`)
 	ms := groupRe.FindAllStringIndex(l, -1)
 	gotEnd := -1
 	for i := 0; i < len(ms); {
@@ -158,6 +165,14 @@ func groupsOf(l string) (got *group, offered []group) {
 			offered = run
 		}
 		i = j + 1
+	}
+	//Caddy's numeric field names the group for sure, a group name elsewhere in the line (a path, a host) does not
+	if m := curveNumRe.FindStringSubmatch(l); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 && n <= 0xffff {
+			if g, ok := known["0x"+strconv.FormatUint(uint64(n)|0x10000, 16)[1:]]; ok {
+				got = &g
+			}
+		}
 	}
 	//HAProxy logs the offered groups as one hex run (%[ssl_fc_eclist_bin(1),hex]: 11EC001D0017), after the
 	//negotiated group; taken only when every 4-digit part is a known group id

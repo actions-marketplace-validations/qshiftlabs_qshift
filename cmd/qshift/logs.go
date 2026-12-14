@@ -19,7 +19,8 @@ const logFormatHint = `No line named the TLS group of the connection. In nginx a
 
 $ssl_curve is the group the connection got (nginx 1.21.5 or newer), $ssl_curves the groups the
 client offered. In HAProxy (3.0 or newer) add %[ssl_fc_curve] and, with tune.ssl.capture-buffer-size
-set, %[ssl_fc_eclist_bin(1),hex] to the log-format. Caddy does not log the group (2.11). Any other
+set, %[ssl_fc_eclist_bin(1),hex] to the log-format. Caddy 2.11 does not log the group
+(its JSON tls.curve field is read once a Caddy release has it). Any other
 log works too when its lines carry the group name or its hex id (0x11ec).
 `
 
