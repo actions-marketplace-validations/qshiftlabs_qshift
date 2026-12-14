@@ -18,7 +18,9 @@ const logFormatHint = `No line named the TLS group of the connection. In nginx a
   access_log /var/log/nginx/pq.log pq;
 
 $ssl_curve is the group the connection got (nginx 1.21.5 or newer), $ssl_curves the groups the
-client offered. Any other log works too when its lines carry the group name or its hex id (0x11ec).
+client offered. In HAProxy (3.0 or newer) add %[ssl_fc_curve] and, with tune.ssl.capture-buffer-size
+set, %[ssl_fc_eclist_bin(1),hex] to the log-format. Caddy does not log the group (2.11). Any other
+log works too when its lines carry the group name or its hex id (0x11ec).
 `
 
 func cmdLogs(args []string, stdout, stderr io.Writer) int {

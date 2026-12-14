@@ -52,12 +52,13 @@ type group struct{ name, kind string }
 
 var (
 	known = map[string]group{}
-	//names and the hex ids nginx prints for groups its OpenSSL cannot name (0x11ec)
+	//names (HAProxy writes them in capitals) and the hex ids nginx prints for groups its OpenSSL cannot name (0x11ec)
 	groupRe   = regexp.MustCompile(`(?i)\b(?:x25519mlkem768|secp256r1mlkem768|secp384r1mlkem1024|mlkem(?:512|768|1024)|x25519kyber768draft00|x25519|x448|secp256r1|prime256v1|secp384r1|secp521r1|ffdhe(?:2048|3072|4096|6144|8192)|0x[0-9a-f]{4})\b`)
 	quotedRe  = regexp.MustCompile(`"([^"\\]*(?:\\.[^"\\]*)*)"`)
 	uaRe      = regexp.MustCompile(`^[A-Za-z][\w.+-]*/\S`)
 	majorRe   = regexp.MustCompile(`^(\d+)`)
 	requestRe = regexp.MustCompile(`^[A-Z]+ \S+ HTTP/`)
+	hexRunRe  = regexp.MustCompile(`\b[0-9A-Fa-f]{4,256}\b`)
 )
 
 func init() {
@@ -128,6 +129,7 @@ func (s *Stats) line(l string) {
 // are a list (nginx $ssl_curves), a group standing alone is the one negotiated ($ssl_curve)
 func groupsOf(l string) (got *group, offered []group) {
 	ms := groupRe.FindAllStringIndex(l, -1)
+	gotEnd := -1
 	for i := 0; i < len(ms); {
 		j := i
 		for j+1 < len(ms) && l[ms[j][1]:ms[j+1][0]] == ":" {
@@ -150,13 +152,39 @@ func groupsOf(l string) (got *group, offered []group) {
 		case got == nil:
 			g := run[0]
 			got = &g
+			gotEnd = ms[j][1]
 		case offered == nil:
 			//a client that offered one group only: $ssl_curves without ":"
 			offered = run
 		}
 		i = j + 1
 	}
+	//HAProxy logs the offered groups as one hex run (%[ssl_fc_eclist_bin(1),hex]: 11EC001D0017), after the
+	//negotiated group; taken only when every 4-digit part is a known group id
+	if offered == nil && gotEnd >= 0 {
+		for _, tok := range hexRunRe.FindAllString(l[gotEnd:], -1) {
+			if run := hexGroups(tok); run != nil {
+				offered = run
+				break
+			}
+		}
+	}
 	return got, offered
+}
+
+func hexGroups(tok string) []group {
+	if len(tok)%4 != 0 {
+		return nil
+	}
+	var run []group
+	for i := 0; i < len(tok); i += 4 {
+		g, ok := known["0x"+strings.ToLower(tok[i:i+4])]
+		if !ok {
+			return nil
+		}
+		run = append(run, g)
+	}
+	return run
 }
 
 // userAgent is the last quoted text that looks like a User-Agent (combined log format, JSON logs)

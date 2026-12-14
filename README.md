@@ -320,7 +320,16 @@ log_format pq '$remote_addr [$time_local] "$request" $status "$http_user_agent" 
 access_log /var/log/nginx/pq.log pq;
 ```
 
-nginx writes groups its OpenSSL cannot name as hex ids (nginx 1.26 with OpenSSL 3.5 writes `0x11ec` for X25519MLKEM768); qshift reads both. Any other log works when its lines carry the group name or id.
+nginx writes groups its OpenSSL cannot name as hex ids (nginx 1.26 with OpenSSL 3.5 writes `0x11ec` for X25519MLKEM768); qshift reads both.
+
+HAProxy 3.0 or newer: `%[ssl_fc_curve]` logs the group by name, and `%[ssl_fc_eclist_bin(1),hex]` the groups the client offered (needs `tune.ssl.capture-buffer-size 128` in `global`; GREASE values are left out):
+
+```
+log-format "%ci [%tr] %{+Q}r %ST %{+Q}[capture.req.hdr(0)] %sslv %[ssl_fc_curve] %[ssl_fc_eclist_bin(1),hex]"
+http-request capture req.hdr(User-Agent) len 200
+```
+
+Caddy (2.11) logs the TLS version and cipher but not the group, so its logs cannot be counted yet. Any other log works when its lines carry the group name or id.
 
 ## Dependencies
 

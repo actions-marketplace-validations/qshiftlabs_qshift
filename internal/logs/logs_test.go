@@ -52,6 +52,27 @@ func TestRead(t *testing.T) {
 	}
 }
 
+// what HAProxy 3.0 with OpenSSL 3.5 wrote for %[ssl_fc_curve] %[ssl_fc_eclist_bin(1),hex]
+const haproxyLog = `172.18.0.1 [14/Dec/2026:12:46:58.602] "GET https://172.18.0.2:4443/ HTTP/2.0" 200 "curl/8.18 default" TLSv1.3 X25519MLKEM768 11EC001D0017001E0018001901000101
+172.18.0.1 [14/Dec/2026:12:46:58.621] "GET https://172.18.0.2:4443/ HTTP/2.0" 200 "curl/8.18 x25519" TLSv1.3 X25519 001D
+172.18.0.1 [14/Dec/2026:12:46:58.638] "GET https://172.18.0.2:4443/ HTTP/2.0" 200 "curl/8.18 p256" TLSv1.3 SECP256R1 0017
+172.18.0.1 [14/Dec/2026:12:46:59.001] "GET /a?id=0017 HTTP/2.0" 200 "curl/8.18" TLSv1.3 X25519 DEADBEEF
+`
+
+func TestHAProxy(t *testing.T) {
+	var s Stats
+	if err := s.Read(strings.NewReader(haproxyLog)); err != nil {
+		t.Fatal(err)
+	}
+	s.Done()
+	if s.WithTLS != 4 || s.PQ != 1 || s.Offered != 3 || s.OfferedPQ != 1 {
+		t.Fatalf("with group %d, pq %d, offered %d, offered pq %d", s.WithTLS, s.PQ, s.Offered, s.OfferedPQ)
+	}
+	if s.Groups[0].Name != "x25519" || s.Groups[0].Count != 2 {
+		t.Errorf("groups %+v", s.Groups)
+	}
+}
+
 func TestClientOf(t *testing.T) {
 	for ua, want := range map[string]string{
 		"Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0": "Edge 143",
