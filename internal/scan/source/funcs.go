@@ -90,29 +90,89 @@ func funcNames(lang string, lines []string, comments []bool) []string {
 	}
 	//Erlang and Elixir clauses of one name are one function
 	if lang != "erlang" {
-		keepApart(names, header)
+		keepApart(names, header, func() []string { return classNames(lang, lines, comments) })
 	}
 	return names
 }
 
-// keepApart names same-name functions of one file with their header line (overloads, several Swift init
-// or Go init), so each stays its own place: "sign (line 40)"
-func keepApart(names []string, header []int) {
-	headers := map[string]map[int]bool{}
+// keepApart names same-name functions of one file apart, so each stays its own place: with their class
+// when they are in different classes ("DH.generate"), else with their header line (overloads, several Swift
+// init or Go init): "sign (line 40)". classes is read only when two functions share a name.
+func keepApart(names []string, header []int, classes func() []string) {
+	headersOf := func() map[string]map[int]bool {
+		hs := map[string]map[int]bool{}
+		for j, n := range names {
+			if n == "" {
+				continue
+			}
+			if hs[n] == nil {
+				hs[n] = map[int]bool{}
+			}
+			hs[n][header[j]] = true
+		}
+		return hs
+	}
+	headers := headersOf()
+	var cls []string
 	for j, n := range names {
-		if n == "" {
+		if len(headers[n]) < 2 {
 			continue
 		}
-		if headers[n] == nil {
-			headers[n] = map[int]bool{}
+		if cls == nil {
+			cls = classes()
 		}
-		headers[n][header[j]] = true
+		if c := cls[header[j]]; c != "" && !strings.Contains(n, ".") {
+			names[j] = c + "." + n
+		}
 	}
+	if cls == nil {
+		return
+	}
+	headers = headersOf()
 	for j, n := range names {
 		if len(headers[n]) > 1 {
 			names[j] = n + " (line " + strconv.Itoa(header[j]+1) + ")"
 		}
 	}
+}
+
+var (
+	braceClass = regexp.MustCompile(`^\s*(?:(?:public|private|protected|internal|static|final|abstract|sealed|partial|open|data|export|default|fileprivate|readonly|@\w+)\s+)*(?:class|struct|interface|enum|extension|object|record|trait|contract|library)\s+([A-Za-z_]\w*)`)
+	rustImpl   = regexp.MustCompile(`^\s*impl(?:<[^>]*>)?\s+(?:[\w:<>, ]+\s+for\s+)?(?:[\w]+::)*([A-Za-z_]\w*)`)
+	rubyClass  = regexp.MustCompile(`^\s*(?:class|module)\s+((?:[A-Z]\w*::)*[A-Z]\w*)`)
+	pyClass    = regexp.MustCompile(`^\s*class\s+([A-Za-z_]\w*)`)
+)
+
+// classNames returns the innermost class (struct, module, impl, contract) of each line, "" outside any
+func classNames(lang string, lines []string, comments []bool) []string {
+	out := make([]string, len(lines))
+	var re *regexp.Regexp
+	kind := braces
+	switch lang {
+	case "ruby":
+		re, kind = rubyClass, endKeyword
+	case "python":
+		re, kind = pyClass, indented
+	case "rust":
+		re = rustImpl
+	case "java", "csharp", "javascript", "php", "swift", "dart", "solidity", "c":
+		re = braceClass
+	default:
+		return out
+	}
+	for i := range lines {
+		if comments[i] {
+			continue
+		}
+		m := re.FindStringSubmatch(lines[i])
+		if m == nil {
+			continue
+		}
+		for j, end := i, bodyEnd(lines, comments, i, kind); j <= end; j++ {
+			out[j] = m[1]
+		}
+	}
+	return out
 }
 
 // bareName is the function name a downgrade rule matches: no type and no " (line N)"
