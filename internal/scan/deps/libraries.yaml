@@ -155,6 +155,22 @@
   cnsa2: "Plan the move to ML-KEM-1024 and ML-DSA-87 in another library."
   fix: "Use aws-lc-rs (ML-KEM and ML-DSA) and the rustls aws-lc-rs provider."
 
+- id: dep-npm-matrix-crypto
+  ecosystems: [npm]
+  names: ["@matrix-org/matrix-sdk-crypto-wasm", "@matrix-org/matrix-sdk-crypto-nodejs", "@matrix-org/olm"]
+  level: info
+  problem: "Matrix end-to-end encryption (Olm and Megolm, vodozemac or libolm) has only classic algorithms: X25519 key agreement and Ed25519 signatures, no post-quantum replacement yet."
+  cnsa2: "Plan the move once the Matrix spec has a post-quantum Olm."
+  fix: "Nothing to switch to today: follow the Matrix spec work on post-quantum Olm."
+
+- id: dep-cargo-vodozemac
+  ecosystems: [cargo]
+  names: [vodozemac]
+  level: info
+  problem: "vodozemac (Matrix Olm and Megolm) has only classic algorithms: X25519 key agreement and Ed25519 signatures, no post-quantum replacement yet."
+  cnsa2: "Plan the move once the Matrix spec has a post-quantum Olm."
+  fix: "Nothing to switch to today: follow the Matrix spec work on post-quantum Olm."
+
 - id: dep-cargo-liboqs
   ecosystems: [cargo]
   names: [oqs, oqs-sys]

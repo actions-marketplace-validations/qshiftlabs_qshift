@@ -52,5 +52,5 @@ finding:
   primitive: signature
   level: critical
   confidence: medium
-  cnsa2: "Quantum-vulnerable signature for the node identity. The peer connection itself is protected by the transport's key exchange."
+  cnsa2: "Quantum-vulnerable signature for the node identity. The connection's key exchange is separate: libp2p TLS and QUIC offer hybrid X25519MLKEM768 with Go 1.24+, Noise is classic X25519 (reported on its own)."
   fix: "libp2p has no post-quantum key type yet; follow its plans and keep node keys separate from funds."

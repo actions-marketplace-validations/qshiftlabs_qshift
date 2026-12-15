@@ -1,0 +1,35 @@
+id: rust-libp2p-noise
+language: rust
+description: libp2p Noise as the only security protocol (classic X25519 key exchange, picked by rust-libp2p)
+match:
+  requires_import:
+    - "libp2p"
+  not_in_file:
+    - "tls::Config::new"
+  patterns:
+    - '\b(?:libp2p_)?noise::(?:Config::new|NoiseAuthenticated::xx|NoiseConfig::xx)\b'
+finding:
+  algorithm: X25519 (libp2p Noise)
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  via: rust-libp2p Noise
+  cnsa2: "Quantum-vulnerable key exchange: libp2p's Noise handshake uses X25519 only, so connections that negotiate it can be decrypted once X25519 falls. libp2p-tls 0.7+ and QUIC prefer hybrid X25519MLKEM768."
+  fix: "Offer libp2p TLS first: (libp2p::tls::Config::new, libp2p::noise::Config::new) with libp2p-tls 0.7 or later, so Noise stays only for peers without TLS. Networks whose protocol spec names Noise (Ethereum consensus) need the spec change first: a hybrid Noise handshake is proposed in libp2p/specs#727."
+---
+id: rust-libp2p-noise-first
+language: rust
+description: libp2p Noise listed before TLS (peers then pick Noise, classic X25519)
+match:
+  requires_import:
+    - "libp2p"
+  patterns:
+    - '\bnoise::Config::new\s*,\s*[\w:]*\btls::Config::new\b'
+finding:
+  algorithm: X25519 (libp2p Noise)
+  primitive: key-agreement
+  level: critical
+  confidence: medium
+  via: rust-libp2p Noise
+  cnsa2: "Quantum-vulnerable key exchange: the upgrade lists Noise first, so two such nodes settle on Noise, whose handshake uses X25519 only. libp2p-tls 0.7+ would give hybrid X25519MLKEM768."
+  fix: "Swap the order: (libp2p::tls::Config::new, libp2p::noise::Config::new), with libp2p-tls 0.7 or later."

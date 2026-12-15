@@ -1,0 +1,37 @@
+id: js-libp2p-noise
+language: javascript
+description: libp2p Noise as the only connection encrypter (classic X25519 key exchange, picked by @chainsafe/libp2p-noise)
+match:
+  requires_import:
+    - "@chainsafe/libp2p-noise"
+  not_in_file:
+    - "@libp2p/tls"
+  patterns:
+    - '(?:^|[^\w.$])noise\s*\('
+  not_patterns:
+    - '\bfunction\s+noise\b'
+finding:
+  algorithm: X25519 (libp2p Noise)
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  via: "@chainsafe/libp2p-noise"
+  cnsa2: "Quantum-vulnerable key exchange: libp2p's Noise handshake uses X25519 only, so connections that negotiate it can be decrypted once X25519 falls."
+  fix: "Where the runtime has TLS (Node.js), add tls() from @libp2p/tls before noise() in connectionEncrypters; Node.js 24+ (OpenSSL 3.5) offers hybrid X25519MLKEM768. Browsers have no libp2p TLS yet: follow libp2p/specs#727 for a hybrid Noise handshake."
+---
+id: js-libp2p-noise-first
+language: javascript
+description: libp2p Noise listed before TLS (peers then pick Noise, classic X25519)
+match:
+  requires_import:
+    - "@chainsafe/libp2p-noise"
+  patterns:
+    - '\bconnectionEncrypt(?:ers|ion)\s*:\s*\[\s*noise\s*\([^)]*\)\s*,\s*tls\s*\('
+finding:
+  algorithm: X25519 (libp2p Noise)
+  primitive: key-agreement
+  level: critical
+  confidence: medium
+  via: "@chainsafe/libp2p-noise"
+  cnsa2: "Quantum-vulnerable key exchange: the list puts Noise first, so two such nodes settle on Noise, whose handshake uses X25519 only."
+  fix: "Swap the order: connectionEncrypters: [tls(), noise()], so Noise stays only for peers without TLS."

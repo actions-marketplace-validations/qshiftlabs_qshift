@@ -1,0 +1,35 @@
+id: go-libp2p-noise
+language: go
+description: libp2p Noise as the only security protocol (classic X25519 key exchange, picked by go-libp2p)
+match:
+  requires_import:
+    - 'github.com/libp2p/go-libp2p/p2p/security/noise"'
+  not_in_file:
+    - 'github.com/libp2p/go-libp2p/p2p/security/tls"'
+  patterns:
+    - '\bSecurity\(\s*\w*[Nn]oise\.ID\b'
+finding:
+  algorithm: X25519 (libp2p Noise)
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  via: go-libp2p Noise
+  cnsa2: "Quantum-vulnerable key exchange: libp2p's Noise handshake uses X25519 only, so TCP and WebSocket connections that negotiate it can be decrypted once X25519 falls. QUIC and libp2p TLS use Go's crypto/tls, which offers hybrid X25519MLKEM768 from Go 1.24."
+  fix: "Put libp2p TLS before Noise (libp2p.Security(tls.ID, tls.New) first, Noise only for peers without TLS), or leave the security option at the go-libp2p default, which lists TLS first. Networks whose protocol spec names Noise (Ethereum consensus) need the spec change first: a hybrid Noise handshake is proposed in libp2p/specs#727."
+---
+id: go-libp2p-noise-first
+language: go
+description: libp2p Noise listed before TLS (peers then pick Noise, classic X25519)
+match:
+  requires_import:
+    - 'github.com/libp2p/go-libp2p/p2p/security/noise"'
+  patterns:
+    - '\bSecurity\(\s*\w*[Nn]oise\.ID\b.*\bSecurity\(\s*\w*[Tt][Ll][Ss]\.ID\b'
+finding:
+  algorithm: X25519 (libp2p Noise)
+  primitive: key-agreement
+  level: critical
+  confidence: medium
+  via: go-libp2p Noise
+  cnsa2: "Quantum-vulnerable key exchange: the dialer proposes the security protocols in this order, so two such nodes settle on Noise, whose handshake uses X25519 only. TLS would give hybrid X25519MLKEM768 with Go 1.24+."
+  fix: "Swap the order: libp2p.Security(tls.ID, tls.New) before libp2p.Security(noise.ID, noise.New), as the go-libp2p default does."

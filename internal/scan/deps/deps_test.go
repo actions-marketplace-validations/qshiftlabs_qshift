@@ -277,7 +277,7 @@ func TestParsersEdgeCases(t *testing.T) {
 		src := []byte("module m\n\ngo 1.25\n\ngodebug default=go1.24\n")
 		f := &file{lines: splitLines(src)}
 		parseGoMod(f, src)
-		if len(f.extra) != 0 {
+		if len(f.extra) != 1 || f.extra[0].RuleID != GoTLSDefaultRule || f.extra[0].Location.Line != 5 {
 			t.Fatalf("got %+v", f.extra)
 		}
 	})
@@ -285,7 +285,7 @@ func TestParsersEdgeCases(t *testing.T) {
 		src := []byte("module m\n\ngo 1.25\n\ngodebug (\n\tx509sha1=1\n\trsa1024min=1\n)\n")
 		f := &file{lines: splitLines(src)}
 		parseGoMod(f, src)
-		if len(f.extra) != 1 || f.extra[0].RuleID != GodebugWeakRule || f.extra[0].Location.Line != 6 || f.extra[0].Level != model.LevelHigh {
+		if len(f.extra) != 2 || f.extra[0].RuleID != GodebugWeakRule || f.extra[0].Location.Line != 6 || f.extra[0].Level != model.LevelHigh || f.extra[1].RuleID != GoTLSDefaultRule {
 			t.Fatalf("go.mod: got %+v", f.extra)
 		}
 		env := "ENV GODEBUG=tlsrsakex=1,tlsmlkem=0\n"

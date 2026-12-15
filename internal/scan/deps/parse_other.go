@@ -20,6 +20,10 @@ const GoDirectiveRule = "go-mod-pq-tls-off"
 // GodebugRule is the source rule reused for GODEBUG settings in go.mod.
 const GodebugRule = "go-godebug-pq-off"
 
+// GoTLSDefaultRule is the finding id for a go.mod whose programs get crypto/tls's hybrid default; MarkGoTLSDefault
+// keeps it only when the module's code uses TLS.
+const GoTLSDefaultRule = "go-tls-hybrid-default"
+
 // GodebugWeakRule is the source rule for GODEBUG settings that let weak crypto back in.
 const GodebugWeakRule = "go-godebug-weak"
 
@@ -27,6 +31,9 @@ var (
 	goLine         = regexp.MustCompile(`^go\s+(\d+(?:\.\d+)*)`)
 	goRequire      = regexp.MustCompile(`^(?:require\s+)?([A-Za-z0-9._~/-]+\.[A-Za-z0-9._~/-]+)\s+(v[0-9][^\s]*)`)
 	goDebugDefault = regexp.MustCompile(`\bdefault=go(\d+(?:\.\d+)*)\b`)
+	//only tlsmlkem decides X25519MLKEM768; tlssecpmlkem is the SecP256r1 group
+	goMlkemOn  = regexp.MustCompile(`(?:^|\W)tlsmlkem=1\b`)
+	goMlkemOff = regexp.MustCompile(`(?:^|\W)tlsmlkem=0\b`)
 	//fallback when no rule set is given; the same pattern as the go-godebug-pq-off rule
 	goGodebugPQ = regexp.MustCompile("\\btls(secp)?mlkem=0\\s*($|[\"'`,])")
 	//fallback, the same pattern as the go-godebug-weak rule
@@ -70,6 +77,18 @@ func (f *file) oldGoDefault(v, what string, line int) {
 	f.finding(fd, line)
 }
 
+// goTLSDefault notes that crypto/tls offers X25519MLKEM768 by default for this module; what is the go.mod setting that decides it
+func (f *file) goTLSDefault(what string, line int) {
+	f.finding(model.Finding{
+		RuleID: GoTLSDefaultRule, Kind: model.KindConfig, Algorithm: "X25519MLKEM768", Primitive: "key-agreement",
+		Level: model.LevelInfo, Confidence: "medium", Via: "Go crypto/tls default (" + what + " in go.mod)",
+		Description: "crypto/tls offers and prefers the hybrid X25519MLKEM768 key exchange by default for programs built from this module (" + what +
+			" in go.mod); a tls.Config with its own CurvePreferences replaces it, and such lists are reported on their own. Not graded: the code does not choose it, and the other side must support it too.",
+		CNSA2: "Post-quantum hybrid, below CNSA 2.0, which asks for ML-KEM-1024.",
+		Fix:   "None needed for NIST IR 8547 or the EU profile. For National Security Systems set CurvePreferences with tls.SecP384r1MLKEM1024 first (Go 1.26+).",
+	}, line)
+}
+
 // parseGodebugEnv reads GODEBUG settings in Dockerfiles, .env files and Kubernetes or Compose YAML
 func parseGodebugEnv(f *file, _ []byte) {
 	for i, raw := range f.lines {
@@ -96,6 +115,35 @@ func parseGodebugEnv(f *file, _ []byte) {
 
 func parseGoMod(f *file, _ []byte) {
 	block := ""
+	var goVer, debugVer string
+	goAt, debugAt := 0, 0
+	mlkemOn, mlkemOff := false, false
+	defer func() {
+		if goVer == "" {
+			return
+		}
+		if mlkemOn {
+			//tlsmlkem=1 turns the hybrid on whatever the go line says
+			kept := f.extra[:0]
+			for _, x := range f.extra {
+				if x.RuleID != GoDirectiveRule {
+					kept = append(kept, x)
+				}
+			}
+			f.extra = kept
+		}
+		what, ver, at := "go "+goVer, goVer, goAt
+		if debugVer != "" {
+			what, ver, at = "godebug default=go"+debugVer, debugVer, debugAt
+		}
+		switch {
+		case mlkemOff:
+		case compareVersions(ver, goFirstHybridTLS) >= 0:
+			f.goTLSDefault(what, at)
+		case mlkemOn:
+			f.goTLSDefault("godebug tlsmlkem=1", at)
+		}
+	}()
 	for i, raw := range f.lines {
 		t := strings.TrimSpace(raw)
 		if j := strings.Index(t, "//"); j >= 0 {
@@ -115,10 +163,18 @@ func parseGoMod(f *file, _ []byte) {
 		switch {
 		case block == "" && goLine.MatchString(t):
 			v := goLine.FindStringSubmatch(t)[1]
+			goVer, goAt = v, i+1
 			f.oldGoDefault(v, "go "+v, i+1)
 		case block == "godebug" || strings.HasPrefix(t, "godebug "):
 			if m := goDebugDefault.FindStringSubmatch(t); m != nil {
+				debugVer, debugAt = m[1], i+1
 				f.oldGoDefault(m[1], "godebug default=go"+m[1], i+1)
+			}
+			if goMlkemOn.MatchString(t) {
+				mlkemOn = true
+			}
+			if goMlkemOff.MatchString(t) {
+				mlkemOff = true
 			}
 			for _, id := range f.godebugRules(t) {
 				f.godebug(id, i+1)
