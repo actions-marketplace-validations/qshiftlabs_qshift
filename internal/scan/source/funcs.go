@@ -75,10 +75,7 @@ func funcNames(lang string, lines []string, comments []bool) []string {
 	if lang == "lua" {
 		code := make([]string, len(lines))
 		for i, l := range lines {
-			if k := luaDashes(l); k >= 0 {
-				l = l[:k]
-			}
-			code[i] = l
+			code[i] = luaCode(l)
 		}
 		lines = code
 	}
@@ -149,13 +146,33 @@ func keepApart(names []string, header []int, classes func() []string) {
 
 var (
 	//"enum class Alg", "public record struct P": the greedy run of words takes the last kind word before the name
-	braceClass = regexp.MustCompile(`^\s*(?:(?:public|private|protected|internal|static|final|abstract|sealed|partial|open|data|export|default|fileprivate|readonly|typedef|base|mixin|class|struct|interface|enum|record|@\w+)\s+)*(?:class|struct|interface|enum|extension|object|record|trait|contract|library|union)\s+([A-Za-z_]\w*)(.*)`)
+	braceClass = regexp.MustCompile(`^\s*(?:(?:public|private|protected|internal|static|final|abstract|sealed|partial|open|data|export|default|fileprivate|readonly|typedef|base|mixin|class|struct|interface|enum|record|@\w+)\s+)*(?:class|struct|interface|enum|extension|object|record|trait|contract|library|union)\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(.*)`)
 	rustImpl   = regexp.MustCompile(`^\s*impl\s+(?:[\w:]+\s+for\s+)?(?:\w+::)*([A-Za-z_]\w*)`)
 	//words that follow class but name no class: Swift class func and class var, a C struct return type
 	notClassName = map[string]bool{"func": true, "var": true, "let": true, "fun": true, "val": true, "def": true, "class": true, "struct": true, "interface": true, "enum": true, "record": true, "static": true, "override": true, "final": true}
 	rubyClass    = regexp.MustCompile(`^\s*(?:class|module)\s+((?:[A-Z]\w*::)*[A-Z]\w*)`)
 	pyClass      = regexp.MustCompile(`^\s*class\s+([A-Za-z_]\w*)`)
 )
+
+// luaCode cuts the comments out of a Lua line: -- to the end, and --[[ ]] block comments that close on
+// the line, so { --[[ list ]] "RS256" } keeps its closing brace
+func luaCode(l string) string {
+	for {
+		k := luaDashes(l)
+		if k < 0 {
+			return l
+		}
+		m := luaOpen.FindStringSubmatch(l[k+2:])
+		if m == nil {
+			return l[:k]
+		}
+		end := strings.Index(l[k+2+len(m[0]):], "]"+m[1]+"]")
+		if end < 0 {
+			return l[:k]
+		}
+		l = l[:k] + " " + l[k+2+len(m[0])+end+len(m[1])+2:]
+	}
+}
 
 // noGenerics drops <...> type parameters, nested ones too: impl<T: Into<Vec<u8>>> Signer for Wrapper<T> {
 func noGenerics(line string) string {
@@ -203,9 +220,12 @@ func classNames(lang string, lines []string, comments []bool) []string {
 		if m == nil || notClassName[m[1]] {
 			continue
 		}
-		//C and C++: struct key *load(void) { is a function returning a struct, not a struct
-		if lang == "c" && strings.Contains(m[2], "(") {
-			continue
+		//C and C++: struct key *load(void) { is a function returning a struct, not a struct; a ( after a
+		//{ or : (class A : public std::function<void(int)> {) is part of the class
+		if lang == "c" {
+			if k := strings.Index(m[2], "("); k >= 0 && !strings.ContainsAny(m[2][:k], "{:") {
+				continue
+			}
 		}
 		for j, end := i, bodyEnd(lines, comments, i, kind); j <= end; j++ {
 			out[j] = m[1]
@@ -347,9 +367,10 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 					depth--
 				}
 			}
-			//no body: a declaration (int f(void);, an interface or trait method), an expression body
-			//(fun f() = x), or a block that closes before one opens (a Swift protocol's func f())
-			if !opened && (strings.Contains(lines[j], ";") || depth < 0 || (j == i && expressionBody(lines[i]))) {
+			//no body: a declaration (int f(void);, an interface or trait method), a one-line expression body
+			//(fun f() = x), or a block that closes before one opens (a Swift protocol's func f()); a ; inside
+			//the header line itself (= ";" defaults, [u8; 32]) does not end it
+			if !opened && ((j > i && strings.Contains(lines[j], ";")) || depth < 0 || (j == i && (endsDeclaration(lines[i]) || expressionBody(lines[i])))) {
 				return i
 			}
 			if opened && depth <= 0 {
@@ -410,10 +431,51 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 // exprBody matches what follows the parameters of a function without a block: "= x", ": Int = x", "=> x"
 var exprBody = regexp.MustCompile(`^\s*(?::\s*[^{};=]+?)?\s*=>?(?:\s|$)`)
 
-// expressionBody reports a header line whose function is one expression, not a block
+// expressionBody reports a header line whose function is one expression that ends on the same line:
+// fun f() = x. "fun f() =" or "= listOf(" go on over the next lines and keep the old reading.
 func expressionBody(line string) bool {
 	k := strings.LastIndex(line, ")")
-	return k >= 0 && !strings.Contains(line[k:], "{") && exprBody.MatchString(line[k+1:])
+	if k < 0 || strings.Contains(line[k:], "{") {
+		return false
+	}
+	m := exprBody.FindStringIndex(line[k+1:])
+	if m == nil {
+		return false
+	}
+	rest := strings.TrimSpace(line[k+1+m[1]:])
+	return rest != "" && balanced(rest)
+}
+
+// balanced reports a piece of code whose (, [ and { all close on it, outside "strings"
+func balanced(s string) bool {
+	depth := 0
+	var q byte
+	for k := 0; k < len(s); k++ {
+		c := s[k]
+		switch {
+		case q != 0:
+			if c == '\\' {
+				k++
+			} else if c == q {
+				q = 0
+			}
+		case c == '"' || c == '\'' || c == '`':
+			q = c
+		case c == '(' || c == '[' || c == '{':
+			depth++
+		case c == ')' || c == ']' || c == '}':
+			depth--
+		}
+	}
+	return depth == 0 && q == 0
+}
+
+// endsDeclaration reports a header line that ends with ; outside a // comment: int f(void);
+func endsDeclaration(line string) bool {
+	if k := strings.Index(line, "//"); k >= 0 {
+		line = line[:k]
+	}
+	return strings.HasSuffix(strings.TrimSpace(line), ";")
 }
 
 // codeBraces returns the { and } of a line outside "strings", 'c' characters and // comments
