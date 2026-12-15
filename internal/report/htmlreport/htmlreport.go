@@ -109,13 +109,16 @@ type view struct {
 	Version, Root, Started, Finished                       string
 	Next                                                   []string
 	Order                                                  string
-	Counts                                                 []countRow
-	Total, Active, Suppressed, Files, Rules                int
-	Milestones                                             []milestone
-	Areas                                                  []area
-	Servers                                                []server
-	Ignored                                                []ignored
-	Scope                                                  []string
+	// Places is the "N findings to fix in M places" line, BigPlaces the places with more than one
+	Places                                  string
+	BigPlaces                               []model.Place
+	Counts                                  []countRow
+	Total, Active, Suppressed, Files, Rules int
+	Milestones                              []milestone
+	Areas                                   []area
+	Servers                                 []server
+	Ignored                                 []ignored
+	Scope                                   []string
 	// Coverage after its first line: what the scan left out
 	Coverage []string
 	// what the config changed and what could not be scanned, so a reader sees it next to the grade
@@ -147,6 +150,7 @@ func areaOf(f model.Finding) string {
 
 // Write renders the report.
 func Write(w io.Writer, res *model.ScanResult, o Options) error {
+	places := res.Places()
 	if o.Now.IsZero() {
 		o.Now = time.Now()
 	}
@@ -156,6 +160,8 @@ func Write(w io.Writer, res *model.ScanResult, o Options) error {
 		Grade:       res.Grade,
 		Next:        res.NextSteps,
 		Order:       model.SplitText(res.PurposeSplit()),
+		Places:      model.PlacesText(places),
+		BigPlaces:   model.BigPlaces(places),
 		Version:     res.Version,
 		Root:        res.Root,
 		Started:     res.StartedAt.UTC().Format("2006-01-02 15:04 MST"),
@@ -310,10 +316,14 @@ func place(f model.Finding) string {
 	if f.Location.Endpoint != "" {
 		return f.Location.Endpoint
 	}
-	if f.Location.Line > 0 {
-		return fmt.Sprintf("%s:%d", f.Location.Path, f.Location.Line)
+	in := ""
+	if f.Function != "" {
+		in = " in " + f.Function
 	}
-	return f.Location.Path
+	if f.Location.Line > 0 {
+		return fmt.Sprintf("%s:%d%s", f.Location.Path, f.Location.Line, in)
+	}
+	return f.Location.Path + in
 }
 
 func servers(res *model.ScanResult) []server {

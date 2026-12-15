@@ -598,6 +598,8 @@ func ScanFile(rel, lang string, content []byte, rs []*rules.Rule) []model.Findin
 	}
 
 	var out []model.Finding
+	//function of each line, read on the first match
+	var names []string
 	for i, line := range lines {
 		if comments[i] {
 			continue
@@ -686,11 +688,17 @@ func ScanFile(rel, lang string, content []byte, rs []*rules.Rule) []model.Findin
 				f.Level = model.LevelHigh
 				f.Description += fmt.Sprintf(" (%d bits: weak today)", f.KeySize)
 			}
-			fn := ""
-			if r.DowngradeByFunction() {
-				fn = enclosingFunc(lines, i, lang)
+			if names == nil {
+				names = funcNames(lang, lines, comments)
+				if names == nil {
+					names = make([]string, len(lines))
+				}
 			}
-			if lvl, note, ok := r.DowngradeFor(text, fn); ok {
+			if kind == model.KindSource {
+				f.Function = names[i]
+			}
+			//downgrade patterns are written for the bare name, without a method's type
+			if lvl, note, ok := r.DowngradeFor(text, names[i][strings.LastIndex(names[i], ".")+1:]); ok {
 				f.Level = lvl
 				f.Description += " (" + note + ")"
 			}
@@ -821,29 +829,6 @@ func commentLines(lang string, lines []string) []bool {
 		}
 	}
 	return out
-}
-
-// funcHeaders find the name of the function a line is in; end marks a line that closes a top-level
-// function, so a match after it and before the next header is outside any function
-var funcHeaders = map[string]struct{ header, end *regexp.Regexp }{
-	"go": {regexp.MustCompile(`^func\s*(?:\([^)]*\)\s*)?(\w+)`), regexp.MustCompile(`^\}`)},
-}
-
-// enclosingFunc returns the name of the function line i is in, "" when unknown or outside one
-func enclosingFunc(lines []string, i int, lang string) string {
-	h, ok := funcHeaders[lang]
-	if !ok {
-		return ""
-	}
-	for j := i; j >= 0; j-- {
-		if m := h.header.FindStringSubmatch(lines[j]); m != nil {
-			return m[1]
-		}
-		if j < i && h.end.MatchString(lines[j]) {
-			return ""
-		}
-	}
-	return ""
 }
 
 // luaOpen matches the start of a Lua block comment: --[[ or --[==[, closed by ]] or ]==] of the same level

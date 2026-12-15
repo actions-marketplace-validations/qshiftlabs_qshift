@@ -64,6 +64,13 @@ func Write(w io.Writer, res *model.ScanResult) error {
 	if line := model.SplitText(res.PurposeSplit()); line != "" {
 		fmt.Fprintf(w, "Quantum-vulnerable: %s\n", line)
 	}
+	places := res.Places()
+	if line := model.PlacesText(places); line != "" {
+		fmt.Fprintf(w, "To fix: %s\n", line)
+		for _, p := range model.BigPlaces(places) {
+			fmt.Fprintf(w, "  %s: %d findings\n", Clean(p.Label()), p.Findings)
+		}
+	}
 	if lines := res.Coverage.Lines(); len(lines) > 0 {
 		fmt.Fprintf(w, "Coverage: %s\n", lines[0])
 		for _, l := range lines[1:] {
@@ -104,7 +111,11 @@ func writeGroup(w io.Writer, title string, group []model.Finding) {
 		if f.Baseline {
 			known = "  (in baseline)"
 		}
-		fmt.Fprintf(w, "  %s  %s  [%s]%s\n", Clean(f.Location.String()), Clean(alg), f.RuleID, known)
+		where := f.Location.String()
+		if f.Function != "" {
+			where += " in " + f.Function
+		}
+		fmt.Fprintf(w, "  %s  %s  [%s]%s\n", Clean(where), Clean(alg), f.RuleID, known)
 		if f.Kind != model.KindSource && f.Description != "" {
 			fmt.Fprintf(w, "      %s\n", Clean(f.Description))
 		}

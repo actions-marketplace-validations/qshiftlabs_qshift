@@ -92,6 +92,7 @@ var findingsSchema = object(map[string]any{
 		"ok":       intProp("ready"),
 	}, levels...),
 	"findingsTotal": intProp("findings in all, suppressed ones left out"),
+	"placesToFix":   intProp("places the findings to fix are in: a function, config file, dependency or server each; several findings in one place are one change"),
 	"truncated":     map[string]any{"type": "boolean", "description": "true when findings lists only the first part"},
 	"findings": map[string]any{"type": "array", "description": "the findings, at most 100; explain gives the details of a ruleId",
 		"items": object(map[string]any{
@@ -101,6 +102,7 @@ var findingsSchema = object(map[string]any{
 			"keySize":   intProp("key size in bits, when known"),
 			"path":      strProp("file, relative to the scanned folder"),
 			"line":      intProp("line in the file"),
+			"function":  strProp("function the finding is in, when known"),
 			"endpoint":  strProp("server, for probe findings"),
 			"waitingOn": strProp("why the fix waits on others (a library, a standard), when it does"),
 		}, "ruleId", "level", "algorithm")},
@@ -466,6 +468,9 @@ func findingsResult(r *model.ScanResult) map[string]any {
 		if f.Location.Line > 0 {
 			item["line"] = f.Location.Line
 		}
+		if f.Function != "" {
+			item["function"] = f.Function
+		}
 		if f.Location.Endpoint != "" {
 			item["endpoint"] = f.Location.Endpoint
 		}
@@ -474,7 +479,7 @@ func findingsResult(r *model.ScanResult) map[string]any {
 		}
 		list = append(list, item)
 	}
-	sc := map[string]any{"counts": counts, "findingsTotal": total, "truncated": total > len(list), "findings": list}
+	sc := map[string]any{"counts": counts, "findingsTotal": total, "placesToFix": len(r.Places()), "truncated": total > len(list), "findings": list}
 	if r.Grade != "" {
 		sc["grade"] = r.Grade
 	}

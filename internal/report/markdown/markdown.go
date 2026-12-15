@@ -53,6 +53,17 @@ func Write(w io.Writer, res *model.ScanResult, o Options) error {
 	if line := model.SplitText(res.PurposeSplit()); line != "" {
 		fmt.Fprintf(&b, "**Order for the quantum-vulnerable ones:** %s.\n\n", esc(line))
 	}
+	places := res.Places()
+	if line := model.PlacesText(places); line != "" {
+		fmt.Fprintf(&b, "**To fix:** %s.\n\n", esc(line))
+		if big := model.BigPlaces(places); len(big) > 0 {
+			b.WriteString("Most findings in one place:\n\n")
+			for _, p := range big {
+				fmt.Fprintf(&b, "- %s: %d findings\n", code(p.Label()), p.Findings)
+			}
+			b.WriteString("\n")
+		}
+	}
 	if lines := res.Coverage.Lines(); len(lines) > 1 {
 		fmt.Fprintf(&b, "**Coverage:** %s.\n\n", esc(lines[0]))
 		for _, l := range lines[1:] {
@@ -168,8 +179,12 @@ func place(f model.Finding, o Options) string {
 		text += ":" + strconv.Itoa(f.Location.Line)
 	}
 	text = code(text)
+	fn := ""
+	if f.Function != "" {
+		fn = " in " + code(f.Function)
+	}
 	if o.LinkBase == "" || f.Location.Path == "" {
-		return text
+		return text + fn
 	}
 	var parts []string
 	for _, p := range strings.Split(f.Location.Path, "/") {
@@ -179,7 +194,7 @@ func place(f model.Finding, o Options) string {
 	if f.Location.Line > 0 {
 		link += "#L" + strconv.Itoa(f.Location.Line)
 	}
-	return "[" + text + "](" + link + ")"
+	return "[" + text + "](" + link + ")" + fn
 }
 
 // esc keeps text from breaking the table or being read as markup

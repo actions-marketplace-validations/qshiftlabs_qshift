@@ -1,0 +1,47 @@
+package source
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestFuncNames(t *testing.T) {
+	cases := []struct {
+		lang, src string
+		want      map[int]string //line number from 1 to function name, "" outside
+	}{
+		{"go", "package x\n\nvar k = 1\n\nfunc (s *S) generate(n int) error {\n\tif n > 0 {\n\t\tk := rsa.GenerateKey(r, 2048)\n\t}\n\treturn nil\n}\n\nvar m = map[string]int{\"a\": 1}\n",
+			map[int]string{3: "", 7: "S.generate", 9: "S.generate", 12: "m"}},
+		{"go", "var allowed = []jose.SignatureAlgorithm{\n\tjose.RS256,\n}\n\nvar (\n\tkem = hpke.DHKEM(ecdh.X25519())\n\tdigests = map[string]crypto.Hash{\n\t\t\"md5\": crypto.MD5,\n\t}\n)\n\nfunc f() {\n\tx = []int{\n\t\t1,\n\t}\n}\n",
+			map[int]string{2: "allowed", 6: "", 8: "digests", 14: "f"}},
+		{"swift", "struct K {\n    public init(backing: Key) {\n        let k = P256.Signing.PrivateKey()\n    }\n    required init?(coder: C) {\n    }\n    func sign() {\n    }\n}\n",
+			map[int]string{1: "", 3: "init", 5: "init", 7: "sign", 9: ""}},
+		{"go", "var algs = []jose.SignatureAlgorithm{jose.RS256}\n\nfunc New(\n\ta A,\n\tb B,\n\tc C,\n\td D,\n) (*X, error) {\n\tk := jose.SigningKey{Algorithm: jose.RS256}\n}\n",
+			map[int]string{1: "algs", 9: "New"}},
+		{"go", "func outer() {\n\tf := func() {\n\t\tx()\n\t}\n\ts := \"}\"\n\ty()\n}\n", map[int]string{3: "outer", 6: "outer"}},
+		{"python", "import x\n\nclass A:\n    def sign(self, d):\n        return rsa.sign(d)\n\n    x = 1\n\ndef top(\n    a,\n):\n    hashlib.md5(a)\nprint(1)\n",
+			map[int]string{5: "sign", 7: "", 12: "top", 13: ""}},
+		{"java", "class A {\n  public byte[] hash(String s) throws Exception {\n    return MessageDigest.getInstance(\"MD5\").digest(s);\n  }\n  private static final String X = \"SHA1\";\n  public Key load(\n      String a,\n      int b) {\n    KeyPairGenerator.getInstance(\"RSA\");\n  }\n}\n",
+			map[int]string{3: "hash", 5: "", 9: "load"}},
+		{"java", "fun sign(data: ByteArray): ByteArray {\n    val s = Signature.getInstance(\"SHA256withRSA\")\n}\n", map[int]string{2: "sign"}},
+		{"c", "static int\nmake_key(int bits)\n{\n    RSA_generate_key_ex(r, bits, e, NULL);\n    return 0;\n}\nint x = 1;\n",
+			map[int]string{4: "make_key", 7: ""}},
+		{"javascript", "export async function sign(d) {\n  return crypto.sign('sha1', d)\n}\nconst h = (x) => {\n  md5(x)\n}\nconst k = createHash('md5')\n",
+			map[int]string{2: "sign", 5: "h", 7: ""}},
+		{"ruby", "class A\n  def digest(x)\n    Digest::SHA1.hexdigest(x)\n  end\n  KEY = OpenSSL::PKey::RSA.new(2048)\n  def short = Digest::MD5.hexdigest('a')\nend\n",
+			map[int]string{3: "digest", 5: "", 6: "short"}},
+		{"rust", "pub fn keygen() -> Key {\n    let c = '{';\n    RsaPrivateKey::new(&mut rng, 2048)\n}\nstatic X: u8 = 1;\n", map[int]string{3: "keygen", 5: ""}},
+		{"lua", "local function sign(d)\n  return rsa:sign(d)\nend\nlocal x = md5(1)\n", map[int]string{2: "sign", 4: ""}},
+		{"erlang", "-module(a).\nhash(X) ->\n    crypto:hash(md5, X).\nsign(Y) -> ok.\n", map[int]string{3: "hash", 4: "sign"}},
+		{"shell", "make_key() {\n  openssl genrsa 2048\n}\nopenssl md5 f\n", map[int]string{2: "make_key", 4: ""}},
+	}
+	for _, c := range cases {
+		lines := strings.Split(c.src, "\n")
+		names := funcNames(c.lang, lines, commentLines(c.lang, lines))
+		for ln, want := range c.want {
+			if got := names[ln-1]; got != want {
+				t.Errorf("%s line %d %q: got %q, want %q", c.lang, ln, lines[ln-1], got, want)
+			}
+		}
+	}
+}

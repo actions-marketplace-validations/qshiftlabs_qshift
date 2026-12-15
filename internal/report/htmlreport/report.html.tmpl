@@ -126,6 +126,7 @@ a{color:var(--brand)}
   {{if .Active}}<div class="bar" role="img" aria-label="Findings by level">{{range .Counts}}{{if .N}}<i class="c-{{.Level}}" style="width:{{.Pct}}%"></i>{{end}}{{end}}</div>{{end}}
   <div class="legend">{{range .Counts}}<div class="c-{{.Level}}"><b class="num">{{.N}}</b><span class="t-{{.Level}}">{{.Label}}</span><small>{{.Meaning}}</small></div>{{end}}</div>
   {{if .Order}}<p><strong>Order for the quantum-vulnerable ones:</strong> {{.Order}}.</p>{{end}}
+  {{if .Places}}<p><strong>To fix:</strong> {{.Places}}.{{if .BigPlaces}} Most findings in one place: {{range $i, $p := .BigPlaces}}{{if $i}}; {{end}}<code>{{$p.Label}}</code> ({{$p.Findings}}){{end}}.{{end}}</p>{{end}}
 </section>
 
 <section aria-labelledby="h-dates">
