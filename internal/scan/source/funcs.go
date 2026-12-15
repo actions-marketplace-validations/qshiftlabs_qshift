@@ -2,6 +2,7 @@ package source
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -55,8 +56,12 @@ var funcHeaderList = map[string][]funcHeader{
 	"shell":    {{regexp.MustCompile(`^\s*(?:function\s+)?([\w.:-]+)\s*\(\s*\)\s*\{?\s*$`), braces}, {regexp.MustCompile(`^\s*function\s+([\w.:-]+)\s*\{?\s*$`), braces}},
 	"python":   {{regexp.MustCompile(`^\s*(?:async\s+)?def\s+(\w+)\s*\(`), indented}},
 	"ruby":     {{regexp.MustCompile(`^\s*def\s+(?:self\.)?([\w?!=]+)`), endKeyword}},
-	"lua":      {{regexp.MustCompile(`^\s*(?:local\s+)?function\s+([\w.:]+)\s*\(`), endKeyword}},
-	"erlang":   {{regexp.MustCompile(`^\s*defp?\s+(\w+[?!]?)`), endKeyword}},
+	"lua": {
+		{regexp.MustCompile(`^\s*(?:local\s+)?function\s+([\w.:]+)\s*\(`), endKeyword},
+		//a table at the left margin, such as a list of allowed algorithms or a module's schema
+		{regexp.MustCompile(`^(?:local\s+)?([A-Za-z_][\w.]*)\s*=\s*\{`), braces},
+	},
+	"erlang": {{regexp.MustCompile(`^\s*defp?\s+(\w+[?!]?)`), endKeyword}},
 }
 
 // funcNames returns the innermost named function of each line, "" outside any; nil when the language has
@@ -66,7 +71,16 @@ func funcNames(lang string, lines []string, comments []bool) []string {
 	if headerAt == nil {
 		return nil
 	}
+	//a brace in a Lua comment at the end of a line (x = 1, -- {) would open a table that never closes
+	if lang == "lua" {
+		code := make([]string, len(lines))
+		for i, l := range lines {
+			code[i] = luaCode(l)
+		}
+		lines = code
+	}
 	names := make([]string, len(lines))
+	header := make([]int, len(lines))
 	for i := range lines {
 		if comments[i] {
 			continue
@@ -79,9 +93,153 @@ func funcNames(lang string, lines []string, comments []bool) []string {
 		//a later header inside this body is nested, so it overwrites the outer name on its own lines
 		for j := i; j <= end; j++ {
 			names[j] = name
+			header[j] = i
 		}
 	}
+	//Erlang and Elixir clauses of one name are one function
+	if lang != "erlang" {
+		keepApart(names, header, func() []string { return classNames(lang, lines, comments) })
+	}
 	return names
+}
+
+// keepApart names same-name functions of one file apart, so each stays its own place: with their class
+// when they are in different classes ("DH.generate"), else with their header line (overloads, several Swift
+// init or Go init): "sign (line 40)". classes is read only when two functions share a name.
+func keepApart(names []string, header []int, classes func() []string) {
+	headersOf := func() map[string]map[int]bool {
+		hs := map[string]map[int]bool{}
+		for j, n := range names {
+			if n == "" {
+				continue
+			}
+			if hs[n] == nil {
+				hs[n] = map[int]bool{}
+			}
+			hs[n][header[j]] = true
+		}
+		return hs
+	}
+	headers := headersOf()
+	var cls []string
+	for j, n := range names {
+		if len(headers[n]) < 2 {
+			continue
+		}
+		if cls == nil {
+			cls = classes()
+		}
+		if c := cls[header[j]]; c != "" && !strings.Contains(n, ".") {
+			names[j] = c + "." + n
+		}
+	}
+	if cls == nil {
+		return
+	}
+	headers = headersOf()
+	for j, n := range names {
+		if len(headers[n]) > 1 {
+			names[j] = n + " (line " + strconv.Itoa(header[j]+1) + ")"
+		}
+	}
+}
+
+var (
+	//"enum class Alg", "public record struct P": the greedy run of words takes the last kind word before the name
+	braceClass = regexp.MustCompile(`^\s*(?:(?:public|private|protected|internal|static|final|abstract|sealed|partial|open|data|export|default|fileprivate|readonly|typedef|base|mixin|class|struct|interface|enum|record|@\w+)\s+)*(?:class|struct|interface|enum|extension|object|record|trait|contract|library|union)\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(.*)`)
+	rustImpl   = regexp.MustCompile(`^\s*impl\s+(?:[\w:]+\s+for\s+)?(?:\w+::)*([A-Za-z_]\w*)`)
+	//words that follow class but name no class: Swift class func and class var, a C struct return type
+	notClassName = map[string]bool{"func": true, "var": true, "let": true, "fun": true, "val": true, "def": true, "class": true, "struct": true, "interface": true, "enum": true, "record": true, "static": true, "override": true, "final": true}
+	rubyClass    = regexp.MustCompile(`^\s*(?:class|module)\s+((?:[A-Z]\w*::)*[A-Z]\w*)`)
+	pyClass      = regexp.MustCompile(`^\s*class\s+([A-Za-z_]\w*)`)
+)
+
+// luaCode cuts the comments out of a Lua line: -- to the end, and --[[ ]] block comments that close on
+// the line, so { --[[ list ]] "RS256" } keeps its closing brace
+func luaCode(l string) string {
+	for {
+		k := luaDashes(l)
+		if k < 0 {
+			return l
+		}
+		m := luaOpen.FindStringSubmatch(l[k+2:])
+		if m == nil {
+			return l[:k]
+		}
+		end := strings.Index(l[k+2+len(m[0]):], "]"+m[1]+"]")
+		if end < 0 {
+			return l[:k]
+		}
+		l = l[:k] + " " + l[k+2+len(m[0])+end+len(m[1])+2:]
+	}
+}
+
+// noGenerics drops <...> type parameters, nested ones too: impl<T: Into<Vec<u8>>> Signer for Wrapper<T> {
+func noGenerics(line string) string {
+	var b strings.Builder
+	depth := 0
+	for _, c := range line {
+		switch {
+		case c == '<':
+			depth++
+		case c == '>' && depth > 0:
+			depth--
+		case depth == 0:
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
+}
+
+// classNames returns the innermost class (struct, module, impl, contract) of each line, "" outside any
+func classNames(lang string, lines []string, comments []bool) []string {
+	out := make([]string, len(lines))
+	var re *regexp.Regexp
+	kind := braces
+	switch lang {
+	case "ruby":
+		re, kind = rubyClass, endKeyword
+	case "python":
+		re, kind = pyClass, indented
+	case "rust":
+		re = rustImpl
+	case "java", "csharp", "javascript", "php", "swift", "dart", "solidity", "c":
+		re = braceClass
+	default:
+		return out
+	}
+	for i := range lines {
+		if comments[i] {
+			continue
+		}
+		line := lines[i]
+		if lang == "rust" {
+			line = noGenerics(line)
+		}
+		m := re.FindStringSubmatch(line)
+		if m == nil || notClassName[m[1]] {
+			continue
+		}
+		//C and C++: struct key *load(void) { is a function returning a struct, not a struct; a ( after a
+		//{ or : (class A : public std::function<void(int)> {) is part of the class
+		if lang == "c" {
+			if k := strings.Index(m[2], "("); k >= 0 && !strings.ContainsAny(m[2][:k], "{:") {
+				continue
+			}
+		}
+		for j, end := i, bodyEnd(lines, comments, i, kind); j <= end; j++ {
+			out[j] = m[1]
+		}
+	}
+	return out
+}
+
+// bareName is the function name a downgrade rule matches: no type and no " (line N)"
+func bareName(fn string) string {
+	if k := strings.Index(fn, " ("); k >= 0 {
+		fn = fn[:k]
+	}
+	return fn[strings.LastIndexAny(fn, ".:")+1:]
 }
 
 // headerFinder returns a function that reads a definition header at line i, or nil for an unknown language
@@ -192,6 +350,19 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 	indent := len(lines[i]) - len(strings.TrimLeft(lines[i], " \t"))
 	switch kind {
 	case braces:
+		//an expression body that opens a list over the next lines: fun algs() = listOf(\n "RSA",\n)
+		if rest := expressionRest(lines[i]); rest != "" && !strings.Contains(rest, "{") && !balanced(rest) {
+			depth := nesting(rest)
+			for j := i + 1; j <= last; j++ {
+				if comments[j] {
+					continue
+				}
+				if depth += nesting(lines[j]); depth <= 0 {
+					return j
+				}
+			}
+			return i
+		}
 		depth, opened := 0, false
 		for j := i; j <= last; j++ {
 			if comments[j] {
@@ -209,7 +380,10 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 					depth--
 				}
 			}
-			if !opened && strings.Contains(lines[j], ";") && j > i {
+			//no body: a declaration (int f(void);, an interface or trait method), a one-line expression body
+			//(fun f() = x), or a block that closes before one opens (a Swift protocol's func f()); a ; inside
+			//the header line itself (= ";" defaults, [u8; 32]) does not end it
+			if !opened && ((j > i && strings.Contains(lines[j], ";")) || depth < 0 || (j == i && (endsDeclaration(lines[i]) || expressionBody(lines[i])))) {
 				return i
 			}
 			if opened && depth <= 0 {
@@ -265,6 +439,74 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 		}
 		return i
 	}
+}
+
+// exprBody matches what follows the parameters of a function without a block: "= x", ": Int = x", "=> x"
+var exprBody = regexp.MustCompile(`^\s*(?::\s*[^{};=]+?)?\s*=>?(?:\s|$)`)
+
+// expressionBody reports a header line whose function is one expression that ends on the same line:
+// fun f() = x. "fun f() =" goes on over the next lines and keeps the brace reading; "= listOf(" ends where the list closes.
+func expressionBody(line string) bool {
+	rest := expressionRest(line)
+	return rest != "" && balanced(rest)
+}
+
+// expressionRest is the expression after "= " or "=> " of a header line without a block, "" when there is none
+func expressionRest(line string) string {
+	k := strings.LastIndex(line, ")")
+	if k < 0 || strings.Contains(line[k:], "{") {
+		return ""
+	}
+	m := exprBody.FindStringIndex(line[k+1:])
+	if m == nil {
+		return ""
+	}
+	return strings.TrimSpace(line[k+1+m[1]:])
+}
+
+// balanced reports a piece of code whose (, [ and { all close on it, outside "strings"
+func balanced(s string) bool {
+	depth, open := scanNesting(s)
+	return depth == 0 && !open
+}
+
+// nesting is how many (, [ and { a line opens minus the ones it closes, outside "strings" and // comments
+func nesting(s string) int {
+	depth, _ := scanNesting(s)
+	return depth
+}
+
+func scanNesting(s string) (int, bool) {
+	depth := 0
+	var q byte
+	for k := 0; k < len(s); k++ {
+		c := s[k]
+		switch {
+		case q != 0:
+			if c == '\\' {
+				k++
+			} else if c == q {
+				q = 0
+			}
+		case c == '"' || c == '\'' || c == '`':
+			q = c
+		case c == '/' && k+1 < len(s) && s[k+1] == '/':
+			return depth, false
+		case c == '(' || c == '[' || c == '{':
+			depth++
+		case c == ')' || c == ']' || c == '}':
+			depth--
+		}
+	}
+	return depth, q != 0
+}
+
+// endsDeclaration reports a header line that ends with ; outside a // comment: int f(void);
+func endsDeclaration(line string) bool {
+	if k := strings.Index(line, "//"); k >= 0 {
+		line = line[:k]
+	}
+	return strings.HasSuffix(strings.TrimSpace(line), ";")
 }
 
 // codeBraces returns the { and } of a line outside "strings", 'c' characters and // comments

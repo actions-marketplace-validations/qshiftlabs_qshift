@@ -698,7 +698,7 @@ func ScanFile(rel, lang string, content []byte, rs []*rules.Rule) []model.Findin
 				f.Function = names[i]
 			}
 			//downgrade patterns are written for the bare name, without a method's type
-			if lvl, note, ok := r.DowngradeFor(text, names[i][strings.LastIndex(names[i], ".")+1:]); ok {
+			if lvl, note, ok := r.DowngradeFor(text, bareName(names[i])); ok {
 				f.Level = lvl
 				f.Description += " (" + note + ")"
 			}
