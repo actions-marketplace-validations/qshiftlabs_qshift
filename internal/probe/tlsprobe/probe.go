@@ -506,7 +506,7 @@ func (r *Result) Findings(now time.Time) []model.Finding {
 			"Offer X25519MLKEM768 now (OpenSSL 3.5+, BoringSSL, Go 1.24+, nginx/Apache on OpenSSL 3.5), and SecP384r1MLKEM1024 or MLKEM1024 for CNSA 2.0.")
 	case len(cnsa) == 0 && len(pq) > 0:
 		add("tls-pq-kex-below-cnsa2", model.LevelMedium, strings.Join(pq, ", "), "key-agree", "Post-quantum key exchange is on ("+strings.Join(pq, ", ")+"), but CNSA 2.0 requires ML-KEM-1024",
-			"Also offer SecP384r1MLKEM1024 or MLKEM1024 (OpenSSL 3.5+).")
+			"Also offer SecP384r1MLKEM1024 or MLKEM1024 (OpenSSL 3.5+) next to X25519MLKEM768: browsers do not offer the ML-KEM-1024 groups yet and keep using X25519MLKEM768.")
 	case len(cnsa) > 0:
 		add("tls-pq-kex-cnsa2", model.LevelOK, strings.Join(cnsa, ", "), "key-agree", "Server offers CNSA 2.0 key exchange ("+strings.Join(cnsa, ", ")+")", "")
 	}
