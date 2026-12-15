@@ -35,6 +35,14 @@ func TestFuncNames(t *testing.T) {
 		{"lua", "local schema = {\n  alg = {\n    \"RS256\",\n  },\n}\nlocal function f()\n  local t = {\n    rsa = 1,\n  }\nend\nlocal y = 1\n", map[int]string{3: "schema", 8: "f", 11: ""}},
 		{"erlang", "-module(a).\nh(0) ->\n    crypto:hash(md5, a);\nh(N) ->\n    crypto:hash(sha, N).\n", map[int]string{3: "h", 5: "h"}},
 		{"java", "class A {\n  void sign(byte[] b) {\n    x();\n  }\n  void sign(String s) {\n    y();\n  }\n}\n", map[int]string{3: "A.sign (line 2)", 6: "A.sign (line 5)"}},
+		{"java", "data class Keys(val a: Int) {\n  fun make() = KeyPairGenerator.getInstance(\"RSA\")\n}\nobject F {\n  val k = KeyPairGenerator.getInstance(\"EC\")\n}\n", map[int]string{2: "make", 5: ""}},
+		{"swift", "protocol P {\n  func sign()\n}\nstruct S {\n  let k = P256.Signing.PrivateKey()\n}\n", map[int]string{5: ""}},
+		{"php", "interface I {\n  public function make();\n}\nclass C {\n  private $k = OPENSSL_KEYTYPE_RSA;\n}\n", map[int]string{5: ""}},
+		{"lua", "local cfg = {\n  x = 1, -- {\n}\nlocal k = rsa.new()\n", map[int]string{2: "cfg", 4: ""}},
+		{"swift", "class A {\n  class func make() {\n    a()\n  }\n}\nclass B {\n  class func make() {\n    b()\n  }\n}\n", map[int]string{3: "A.make", 8: "B.make"}},
+		{"java", "enum class Alg {\n  X;\n  fun sign() {\n    a()\n  }\n}\nclass S {\n  fun sign() {\n    b()\n  }\n}\n", map[int]string{4: "Alg.sign", 9: "S.sign"}},
+		{"c", "struct key;\nstatic struct key *load(void) {\n  a();\n}\n#else\nstatic int load(void) {\n  b();\n}\n", map[int]string{3: "load (line 2)", 7: "load (line 6)"}},
+		{"rust", "impl<T: Into<Vec<u8>>> Signer for Wrapper<T> {\n    fn sign(&self) {\n        a();\n    }\n}\nimpl Other {\n    fn sign(&self) {\n        b();\n    }\n}\n", map[int]string{3: "Wrapper.sign", 8: "Other.sign"}},
 		{"ruby", "class DH\n  def generate\n    a\n  end\nend\nclass DSA\n  def generate\n    b\n  end\n  def other\n    c\n  end\nend\n", map[int]string{3: "DH.generate", 8: "DSA.generate", 11: "other"}},
 		{"python", "class A:\n    def key(self):\n        a()\n\nclass B:\n    def key(self):\n        b()\n", map[int]string{3: "A.key", 7: "B.key"}},
 		{"erlang", "-module(a).\nhash(X) ->\n    crypto:hash(md5, X).\nsign(Y) -> ok.\n", map[int]string{3: "hash", 4: "sign"}},
@@ -52,7 +60,7 @@ func TestFuncNames(t *testing.T) {
 }
 
 func TestBareName(t *testing.T) {
-	for in, want := range map[string]string{"generate": "generate", "S.generate": "generate", "init (line 12)": "init", "K.sign (line 3)": "sign", "": ""} {
+	for in, want := range map[string]string{"generate": "generate", "S.generate": "generate", "init (line 12)": "init", "K.sign (line 3)": "sign", "M:sign": "sign", "": ""} {
 		if got := bareName(in); got != want {
 			t.Errorf("bareName(%q) = %q, want %q", in, got, want)
 		}
