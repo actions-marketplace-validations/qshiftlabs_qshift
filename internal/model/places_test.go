@@ -20,9 +20,13 @@ func TestPlaces(t *testing.T) {
 		{Kind: KindCertificate, Location: Location{Path: "c.pem"}, Level: LevelCritical, WaitingOn: "public CAs"},
 		{Kind: KindEndpoint, Location: Location{Endpoint: "tls://a:443"}, Level: LevelHigh},
 		{Kind: KindEndpoint, Location: Location{Endpoint: "tls://a:443"}, Level: LevelMedium},
+		//key generation lines of one certificate script are one script to change; inside a function, the function
+		{Kind: KindSource, RuleID: "shell-openssl-rsa", Location: Location{Path: "gen.sh", Line: 4}, Level: LevelCritical},
+		{Kind: KindSource, RuleID: "shell-openssl-ec", Location: Location{Path: "gen.sh", Line: 9}, Level: LevelCritical},
+		{Kind: KindSource, RuleID: "shell-openssl-rsa", Location: Location{Path: "gen.sh", Line: 30}, Function: "issue", Level: LevelCritical},
 	}
 	ps := PlacesOf(fs)
-	want := []string{"tls.go generate", "nginx.conf", "tls://a:443", "tls.go other", "x.py:9", "x.py:12"}
+	want := []string{"tls.go generate", "nginx.conf", "tls://a:443", "gen.sh", "tls.go other", "x.py:9", "x.py:12", "gen.sh issue"}
 	if len(ps) != len(want) {
 		t.Fatalf("got %d places %+v, want %d", len(ps), ps, len(want))
 	}
@@ -34,10 +38,10 @@ func TestPlaces(t *testing.T) {
 	if ps[0].Findings != 3 || ps[0].Line != 302 {
 		t.Errorf("generate: %+v", ps[0])
 	}
-	if got := PlacesText(ps); got != "10 findings in 6 places (each one a function, config file, dependency or server)" {
+	if got := PlacesText(ps); got != "13 findings in 8 places (each one a function, config file, dependency or server)" {
 		t.Errorf("text: %q", got)
 	}
-	if big := BigPlaces(ps); len(big) != 3 {
+	if big := BigPlaces(ps); len(big) != 4 {
 		t.Errorf("big places: %+v", big)
 	}
 	if PlacesText(nil) != "" {

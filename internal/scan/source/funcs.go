@@ -55,8 +55,12 @@ var funcHeaderList = map[string][]funcHeader{
 	"shell":    {{regexp.MustCompile(`^\s*(?:function\s+)?([\w.:-]+)\s*\(\s*\)\s*\{?\s*$`), braces}, {regexp.MustCompile(`^\s*function\s+([\w.:-]+)\s*\{?\s*$`), braces}},
 	"python":   {{regexp.MustCompile(`^\s*(?:async\s+)?def\s+(\w+)\s*\(`), indented}},
 	"ruby":     {{regexp.MustCompile(`^\s*def\s+(?:self\.)?([\w?!=]+)`), endKeyword}},
-	"lua":      {{regexp.MustCompile(`^\s*(?:local\s+)?function\s+([\w.:]+)\s*\(`), endKeyword}},
-	"erlang":   {{regexp.MustCompile(`^\s*defp?\s+(\w+[?!]?)`), endKeyword}},
+	"lua": {
+		{regexp.MustCompile(`^\s*(?:local\s+)?function\s+([\w.:]+)\s*\(`), endKeyword},
+		//a table at the left margin, such as a list of allowed algorithms or a module's schema
+		{regexp.MustCompile(`^(?:local\s+)?([A-Za-z_][\w.]*)\s*=\s*\{`), braces},
+	},
+	"erlang": {{regexp.MustCompile(`^\s*defp?\s+(\w+[?!]?)`), endKeyword}},
 }
 
 // funcNames returns the innermost named function of each line, "" outside any; nil when the language has

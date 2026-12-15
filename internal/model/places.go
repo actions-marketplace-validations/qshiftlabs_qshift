@@ -3,6 +3,7 @@ package model
 import (
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // Place is one place a fix is made: a function for source findings, a config file, a server, or the line
@@ -24,10 +25,16 @@ func (f Finding) PlaceKey() string {
 		return "e\x00" + l.Endpoint
 	case f.Kind == KindSource && f.Function != "":
 		return "f\x00" + l.Path + "\x00" + f.Function
-	case f.Kind == KindConfig:
+	case f.wholeFile():
 		return "c\x00" + l.Path
 	}
 	return "l\x00" + l.Path + "\x00" + strconv.Itoa(l.Line)
+}
+
+// wholeFile reports a finding whose file is changed as one: a config file, or a key generation command
+// outside any function of a script (ten openssl lines of one certificate script are one script to change)
+func (f Finding) wholeFile() bool {
+	return f.Kind == KindConfig || (f.Function == "" && strings.HasPrefix(f.RuleID, "shell-"))
 }
 
 // ToFix reports a finding that needs work: quantum-vulnerable, weak today or below the profile, not
@@ -59,13 +66,13 @@ func PlacesOf(fs []Finding) []Place {
 			if f.Kind == KindSource {
 				p.Function = f.Function
 			}
-			if f.Kind == KindConfig && f.Location.Endpoint == "" {
+			if f.wholeFile() && f.Location.Endpoint == "" {
 				p.Line = 0
 			}
 			out = append(out, p)
 		}
 		out[i].Findings++
-		if f.Location.Line > 0 && (out[i].Line == 0 || f.Location.Line < out[i].Line) && !(f.Kind == KindConfig && f.Location.Endpoint == "") {
+		if f.Location.Line > 0 && (out[i].Line == 0 || f.Location.Line < out[i].Line) && !(f.wholeFile() && f.Location.Endpoint == "") {
 			out[i].Line = f.Location.Line
 		}
 	}

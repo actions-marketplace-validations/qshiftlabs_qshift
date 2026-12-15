@@ -32,6 +32,7 @@ func TestFuncNames(t *testing.T) {
 			map[int]string{3: "digest", 5: "", 6: "short"}},
 		{"rust", "pub fn keygen() -> Key {\n    let c = '{';\n    RsaPrivateKey::new(&mut rng, 2048)\n}\nstatic X: u8 = 1;\n", map[int]string{3: "keygen", 5: ""}},
 		{"lua", "local function sign(d)\n  return rsa:sign(d)\nend\nlocal x = md5(1)\n", map[int]string{2: "sign", 4: ""}},
+		{"lua", "local schema = {\n  alg = {\n    \"RS256\",\n  },\n}\nlocal function f()\n  local t = {\n    rsa = 1,\n  }\nend\nlocal y = 1\n", map[int]string{3: "schema", 8: "f", 11: ""}},
 		{"erlang", "-module(a).\nhash(X) ->\n    crypto:hash(md5, X).\nsign(Y) -> ok.\n", map[int]string{3: "hash", 4: "sign"}},
 		{"shell", "make_key() {\n  openssl genrsa 2048\n}\nopenssl md5 f\n", map[int]string{2: "make_key", 4: ""}},
 	}
