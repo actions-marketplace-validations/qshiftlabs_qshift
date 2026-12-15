@@ -13,7 +13,7 @@ inputs:
     description: Live servers to check instead of a folder, separated by spaces or new lines (host[:port], tls://host:port, ssh://host[:port])
     default: ""
   profile:
-    description: "Grading profile: cnsa2 (NSA CNSA 2.0), nist (NIST IR 8547) or eu (ECCG Agreed Cryptographic Mechanisms 3.0). Empty uses the config file, else cnsa2"
+    description: "Grading profile: cnsa2 (NSA CNSA 2.0), nist (NIST IR 8547) eu (ECCG Agreed Cryptographic Mechanisms 3.0) or sa (Saudi NCA NCS-2:2026). Empty uses the config file, else cnsa2"
     default: ""
   fail-on:
     description: "Fail the job when a finding at this level or worse exists: critical, high or medium. Empty never fails on findings"
@@ -46,7 +46,7 @@ inputs:
     description: More qshift flags, e.g. --no-default-ignores or --rules .qshift/rules
     default: ""
   version:
-    description: qshift release to use, e.g. v0.2.53, or latest. Default is the release of this action's tag (vX.Y.Z), else the one in action/VERSION. "source" builds this action's own commit with Go
+    description: qshift release to use, e.g. v0.2.57, or latest. Default is the release of this action's tag (vX.Y.Z), else the one in action/VERSION. "source" builds this action's own commit with Go
     default: ""
   fix-pr:
     description: "true rewrites weak TLS lines in the repository's server configs (nginx, Apache, HAProxy, Caddy, Dovecot, Postfix, OpenSSL) with qshift fix and opens one pull request with them. Needs permissions contents write and pull-requests write. Not on pull_request runs"

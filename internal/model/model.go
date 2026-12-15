@@ -95,7 +95,10 @@ type Finding struct {
 	FixDocURL   string `json:"fixDocUrl,omitempty"`
 	// Via names the library or toolchain default that picks the algorithm when the code only selects the
 	// component ("go-libp2p Noise", "Go crypto/tls default"); empty when the code names the algorithm itself
-	Via            string `json:"via,omitempty"`
+	Via string `json:"via,omitempty"`
+	// Function names the function a source finding is written in, read from the lines around it (in Go
+	// also a package-level list or map of algorithms); empty outside one or when the language is not followed
+	Function       string `json:"function,omitempty"`
 	Snippet        string `json:"snippet,omitempty"`
 	Suppressed     bool   `json:"suppressed,omitempty"`
 	SuppressReason string `json:"suppressReason,omitempty"`

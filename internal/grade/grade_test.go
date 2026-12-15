@@ -15,6 +15,8 @@ type sharedCases struct {
 		NotNISTApproved []string `json:"notNistApproved"`
 		EUAgreed        []string `json:"euAgreed"`
 		NotEUAgreed     []string `json:"notEuAgreed"`
+		SAAccepted      []string `json:"saAccepted"`
+		NotSAAccepted   []string `json:"notSaAccepted"`
 	} `json:"algorithms"`
 	Cases []struct {
 		Name     string `json:"name"`
@@ -64,6 +66,16 @@ func TestSharedCases(t *testing.T) {
 	for _, a := range c.Algorithms.NotEUAgreed {
 		if EUAgreed(a) {
 			t.Errorf("EUAgreed(%q) true", a)
+		}
+	}
+	for _, a := range c.Algorithms.SAAccepted {
+		if !SAAccepted(a) {
+			t.Errorf("SAAccepted(%q) false", a)
+		}
+	}
+	for _, a := range c.Algorithms.NotSAAccepted {
+		if SAAccepted(a) {
+			t.Errorf("SAAccepted(%q) true", a)
 		}
 	}
 	for _, tc := range c.Cases {
@@ -119,7 +131,7 @@ func TestParseProfile(t *testing.T) {
 }
 
 func TestProfileName(t *testing.T) {
-	for p, want := range map[string]string{"": "CNSA 2.0", ProfileCNSA2: "CNSA 2.0", ProfileNIST: "NIST IR 8547", ProfileEU: "EU (ECCG ACM 3.0)"} {
+	for p, want := range map[string]string{"": "CNSA 2.0", ProfileCNSA2: "CNSA 2.0", ProfileNIST: "NIST IR 8547", ProfileEU: "EU (ECCG ACM 3.0)", ProfileSA: "Saudi Arabia (NCA NCS-2:2026)"} {
 		if got := ProfileName(p); got != want {
 			t.Errorf("ProfileName(%q) = %q, want %q", p, got, want)
 		}

@@ -78,7 +78,7 @@ match:
   patterns:
     - '"(mlkem768x25519-sha256|mlkem768nistp256-sha256|sntrup761x25519-sha512(@openssh\.com)?)"'
 finding:
-  algorithm: mlkem768x25519
+  algorithm: mlkem768x25519-sha256
   primitive: kem
   level: medium
   confidence: high

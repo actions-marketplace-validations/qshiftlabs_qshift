@@ -5,7 +5,7 @@
 #       permissions:
 #         contents: read
 #         id-token: write
-#       uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.53
+#       uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.57
 #       secrets:
 #         upload-key: ${{ secrets.QSHIFT_KEY }}
 #
@@ -20,7 +20,7 @@ on:
   workflow_call:
     inputs:
       profile:
-        description: "Grading profile: cnsa2, nist or eu. Empty uses .qshift.yml, else cnsa2"
+        description: "Grading profile: cnsa2, nist, eu or sa. Empty uses .qshift.yml, else cnsa2"
         type: string
         default: ""
       snippets:
@@ -79,7 +79,7 @@ jobs:
           )"
           tag="${ref##*@refs/tags/}"
           if [ "$tag" = "$ref" ] || ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::qshift: call this workflow by a release tag, e.g. @v0.2.53 (now $ref)"
+            echo "::error::qshift: call this workflow by a release tag, e.g. @v0.2.57 (now $ref)"
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"

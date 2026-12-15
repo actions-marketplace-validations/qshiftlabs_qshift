@@ -21,10 +21,13 @@ const (
 	// ProfileEU follows the ECCG Agreed Cryptographic Mechanisms 3.0: ML-KEM-768/1024 (hybrid),
 	// ML-DSA-65/87, SLH-DSA, LMS/XMSS, FrodoKEM-976/1344
 	ProfileEU = "eu"
+	// ProfileSA follows the Saudi NCA National Cryptographic Standards NCS-2:2026: ML-KEM-768/1024 and
+	// FrodoKEM-976/1344 in a hybrid with an approved classical algorithm (P-384 and up), ML-DSA-65/87, SLH-DSA, LMS/XMSS
+	ProfileSA = "sa"
 )
 
 // Profiles lists the accepted profile names, default first.
-var Profiles = []string{ProfileCNSA2, ProfileNIST, ProfileEU}
+var Profiles = []string{ProfileCNSA2, ProfileNIST, ProfileEU, ProfileSA}
 
 // ProfileName is the name reports show for a profile; empty means cnsa2.
 func ProfileName(p string) string {
@@ -33,6 +36,8 @@ func ProfileName(p string) string {
 		return "NIST IR 8547"
 	case ProfileEU:
 		return "EU (ECCG ACM 3.0)"
+	case ProfileSA:
+		return "Saudi Arabia (NCA NCS-2:2026)"
 	}
 	return "CNSA 2.0"
 }
@@ -44,6 +49,8 @@ func ProfileText(p string) string {
 		return "NIST IR 8547: every NIST standardized ML-KEM, ML-DSA and SLH-DSA parameter set, and the hybrid key exchanges built on ML-KEM, count as ready."
 	case ProfileEU:
 		return "EU ECCG ACM 3.0: ML-KEM-768 or -1024 in a hybrid, ML-DSA-65 or -87, SLH-DSA, LMS, XMSS and FrodoKEM-976 or -1344 count as ready."
+	case ProfileSA:
+		return "Saudi NCA NCS-2:2026: ML-KEM-768 or -1024 and FrodoKEM-976 or -1344 in a hybrid with P-384 or stronger (TLS SecP384r1MLKEM1024, and the SSH key exchanges the standard lists), ML-DSA-65 or -87, SLH-DSA, LMS and XMSS count as ready; X25519MLKEM768 in TLS does not."
 	}
 	return "NSA CNSA 2.0: only ML-KEM-1024, ML-DSA-87, AES-256 and SHA-384 or stronger count as ready."
 }
@@ -61,7 +68,7 @@ func ParseProfile(s string) (string, error) {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("unknown profile %q (want cnsa2, nist or eu)", s)
+	return "", fmt.Errorf("unknown profile %q (want cnsa2, nist, eu or sa)", s)
 }
 
 // Algorithms NIST has standardized (FIPS 203, 204, 205) and the hybrid groups built on ML-KEM.
@@ -72,6 +79,16 @@ var algSplit = regexp.MustCompile(`\s*(?:,|/| or )\s*`)
 // The post-quantum mechanisms ECCG ACM 3.0 recommends, with its parameter sets (Notes 53, 56, 57, 63, 64)
 // and its TLS 1.3 hybrid groups; ML-KEM-512 and ML-DSA-44 are not among them.
 var euPQ = regexp.MustCompile(`^(ml-?kem-?(768|1024)\b|ml-?dsa-?(65|87)\b|slh-?dsa|lms\b|hss\b|xmss|e?frodo-?kem-?(976|1344)\b|(x25519|secp256r1)mlkem768\b|secp384r1mlkem1024\b|mlkem(768|1024)(x25519|nistp))`)
+
+// The post-quantum algorithms NCS-2:2026 accepts (2-5-4 to 2-5-7, 3-8-3) and the hybrids it names: TLS groups
+// need an approved classical half (P-384 and up, 2-4-3, 2-5-2); the SSH key exchanges are the ones listed in 4-5-3.
+var saPQ = regexp.MustCompile(`^(ml-?kem-?(768|1024)\b|ml-?dsa-?(65|87)\b|slh-?dsa|lms\b|hss\b|xmss|e?frodo-?kem-?(976|1344)\b|secp384r1mlkem1024\b|mlkem1024nistp384-sha384\b|mlkem1024-sha384\b)`)
+
+// The SSH key exchanges NCS-2:2026 lists although their classical half is not an accepted curve on its own.
+var saSSH = regexp.MustCompile(`^(mlkem768(x25519|nistp256)|mlkem512|mlkem768)-sha256\b`)
+
+// A classical half NCS-2:2026 no longer accepts: P-256 and Curve25519 were removed in 2-4-3-1.
+var saDropped = regexp.MustCompile(`25519|p-?256|secp256r1|prime256`)
 
 // NISTApproved reports whether every algorithm named in alg is a NIST standardized post-quantum one.
 // Bare numbers continue the name before them, as in "ML-KEM-512/768".
@@ -84,7 +101,16 @@ func EUAgreed(alg string) bool {
 	return approved(euPQ, alg)
 }
 
+// SAAccepted reports whether every algorithm named in alg is a post-quantum algorithm or hybrid NCS-2:2026 accepts.
+func SAAccepted(alg string) bool {
+	return approvedBy(func(p string) bool { return saPQ.MatchString(p) && !saDropped.MatchString(p) || saSSH.MatchString(p) }, alg)
+}
+
 func approved(re *regexp.Regexp, alg string) bool {
+	return approvedBy(re.MatchString, alg)
+}
+
+func approvedBy(ok func(string) bool, alg string) bool {
 	parts := algSplit.Split(strings.ToLower(strings.TrimSpace(alg)), -1)
 	prev := ""
 	for _, p := range parts {
@@ -97,7 +123,7 @@ func approved(re *regexp.Regexp, alg string) bool {
 			}
 			p = strings.TrimRight(prev, "0123456789") + p
 		}
-		if !re.MatchString(p) {
+		if !ok(p) {
 			return false
 		}
 		prev = p
@@ -110,7 +136,7 @@ func Level(profile string, f model.Finding) model.Level {
 	if f.Level != model.LevelMedium {
 		return f.Level
 	}
-	if profile == ProfileNIST && NISTApproved(f.Algorithm) || profile == ProfileEU && EUAgreed(f.Algorithm) {
+	if profile == ProfileNIST && NISTApproved(f.Algorithm) || profile == ProfileEU && EUAgreed(f.Algorithm) || profile == ProfileSA && SAAccepted(f.Algorithm) {
 		return model.LevelOK
 	}
 	return f.Level
@@ -241,6 +267,8 @@ func NextSteps(profile string, c Counts) []string {
 			target = "NIST standardized post-quantum algorithms"
 		case ProfileEU:
 			target = "the post-quantum mechanisms of the ECCG ACM (ML-KEM-768 or -1024 in a hybrid, ML-DSA-65 or -87, SLH-DSA)"
+		case ProfileSA:
+			target = "the post-quantum algorithms of NCS-2:2026 (ML-KEM-768 or -1024 in a hybrid with P-384 or stronger, ML-DSA-65 or -87, SLH-DSA)"
 		}
 		last := ""
 		if c.Medium > MaxMediumForA {

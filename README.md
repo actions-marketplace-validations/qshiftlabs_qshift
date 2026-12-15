@@ -35,7 +35,7 @@ qshift scan app.tar                # a container image saved with docker save or
   --cbom-findings-only             # CBOM: list only the findings, not the cryptography that is fine to keep (see below)
   --inventory                      # JSON: also list the cryptography that is fine to keep, without code lines (for the upload)
   --html report.html --title "Name" # one-file report to send to a customer or auditor (prints to PDF)
-  --profile cnsa2|nist|eu          # grading profile (default cnsa2)
+  --profile cnsa2|nist|eu|sa       # grading profile (default cnsa2)
   --fail-on critical|high|medium   # exit 1 for CI
   --fail-on-partial                # exit 1 when code in a language without rules was found or files could not be read
   --write-baseline FILE            # record today's findings (commit the file)
@@ -137,7 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: qshiftlabs/qshift@v0.2.53
+      - uses: qshiftlabs/qshift@v0.2.57
         with:
           fail-on: high          # fail on weak crypto; critical also fails on RSA/ECC
 ```
@@ -186,7 +186,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.53
+    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.57
     secrets:
       upload-key: ${{ secrets.QSHIFT_KEY }}
 ```
@@ -233,7 +233,9 @@ Every run ends with a grade and what to fix next:
 
 Quantum-vulnerable findings are split in the summary (text, Markdown and HTML report) three ways: certainly key exchange or encryption, RSA, ECC or DH that may be key exchange or a signature (the scanner cannot tell from the call; check how the code uses it), and signatures. The first two come first, because traffic recorded today can be decrypted once a quantum computer exists; signatures can follow, since they can be forged only once a quantum computer exists and nothing recorded today becomes readable through them. The website's "Protect data in transit" and "Move signatures" sections use the same rule.
 
-Suppressed findings do not count. `--profile cnsa2` (default) follows NSA CNSA 2.0: only ML-KEM-1024 and ML-DSA-87 are ok. `--profile nist` follows NIST IR 8547: every NIST standardized ML-KEM, ML-DSA and SLH-DSA parameter set, and the hybrid groups built on ML-KEM, are ok. `--profile eu` follows the ECCG Agreed Cryptographic Mechanisms 3.0 (December 2026), the list EU certification uses: ML-KEM-768 or -1024 (the ACM says in a hybrid with a classical key exchange, as X25519MLKEM768 does), ML-DSA-65 or -87, SLH-DSA, LMS, XMSS and FrodoKEM-976 or -1344 are ok; ML-KEM-512 and ML-DSA-44 stay below the profile. The website applies the same rules to uploaded results (`web/src/lib/grade.ts`); `testdata/grade/cases.json` is run by the tests of both.
+The summary also counts the places to change: "To fix: 10 findings in 4 places", with the places that hold the most findings. A place is the function a source finding is written in (in Go also a package-level list or map of algorithms), a config file as a whole, a server, or the line of a dependency or certificate, so three key generations in one helper count as one change. Source findings name their function in every report (`util/tls/tls.go:302 in generate`, the `function` field in JSON). The function is read from the lines around the finding, like the rules themselves: Go, Python, JavaScript and TypeScript, Java, Kotlin, C#, C and C++, Rust, PHP, Ruby, Swift, Dart, Solidity, Lua, Erlang, Elixir and shell functions; other files count by line. The grade does not change.
+
+Suppressed findings do not count. `--profile cnsa2` (default) follows NSA CNSA 2.0: only ML-KEM-1024 and ML-DSA-87 are ok. `--profile nist` follows NIST IR 8547: every NIST standardized ML-KEM, ML-DSA and SLH-DSA parameter set, and the hybrid groups built on ML-KEM, are ok. `--profile eu` follows the ECCG Agreed Cryptographic Mechanisms 3.0 (December 2026), the list EU certification uses: ML-KEM-768 or -1024 (the ACM says in a hybrid with a classical key exchange, as X25519MLKEM768 does), ML-DSA-65 or -87, SLH-DSA, LMS, XMSS and FrodoKEM-976 or -1344 are ok; ML-KEM-512 and ML-DSA-44 stay below the profile. `--profile sa` follows the Saudi NCA National Cryptographic Standards NCS-2:2026: ML-KEM-768 or -1024, FrodoKEM-976 or -1344, ML-DSA-65 or -87, SLH-DSA, LMS and XMSS are ok, and of the hybrids only those whose classical half is P-384 or stronger (SecP384r1MLKEM1024) plus the SSH key exchanges the standard lists (mlkem768x25519-sha256, mlkem768nistp256-sha256, mlkem1024nistp384-sha384); X25519MLKEM768 in TLS stays below the profile, because NCS-2 removed P-256 and Curve25519 from its accepted curves. The website applies the same rules to uploaded results (`web/src/lib/grade.ts`); `testdata/grade/cases.json` is run by the tests of both.
 
 ## Server config files
 
@@ -302,7 +304,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v5
-  - uses: qshiftlabs/qshift@v0.2.53
+  - uses: qshiftlabs/qshift@v0.2.57
     with:
       fix-pr: true
 ```
@@ -365,7 +367,7 @@ Levels: `medium` for a version that cannot do the migration yet (for example `cr
 `qshift scan` reads `.qshift.yml` (or `.qshift.yaml`) from the scanned folder; `--config` names another file and `--no-config` skips it. Flags given on the command line win over the file. Unknown keys are an error, so a typo never quietly weakens a scan.
 
 ```yaml
-profile: cnsa2          # or nist, eu
+profile: cnsa2          # or nist, eu, sa
 fail-on: high           # exit 1 at this level or worse
 tests: false            # true also scans test and example code: shown, not graded
 default-ignores: true   # false also scans test, vendor and similar folders
@@ -404,7 +406,7 @@ Patterns work as in `.gitignore`: a name without `/` matches at any depth, `**` 
 ```yaml
 repos:
   - repo: https://github.com/qshiftlabs/qshift
-    rev: v0.2.53
+    rev: v0.2.57
     hooks:
       - id: qshift
 ```

@@ -62,8 +62,8 @@ func strProp(desc string) map[string]any {
 	return map[string]any{"type": "string", "description": desc}
 }
 
-var profileProp = map[string]any{"type": "string", "enum": []string{"cnsa2", "nist", "eu"},
-	"description": "grading profile: cnsa2 (NSA CNSA 2.0, default), nist (NIST IR 8547) or eu (ECCG ACM 3.0)"}
+var profileProp = map[string]any{"type": "string", "enum": []string{"cnsa2", "nist", "eu", "sa"},
+	"description": "grading profile: cnsa2 (NSA CNSA 2.0, default), nist (NIST IR 8547), eu (ECCG ACM 3.0) or sa (Saudi NCA NCS-2:2026)"}
 
 func intProp(desc string) map[string]any {
 	return map[string]any{"type": "integer", "description": desc}
@@ -82,7 +82,7 @@ var levels = []string{"critical", "high", "medium", "info", "ok"}
 // findingsSchema is the structured result of scan and probe
 var findingsSchema = object(map[string]any{
 	"grade":        strProp("A+ to F; missing when nothing could be graded"),
-	"profile":      strProp("grading profile used: cnsa2, nist or eu"),
+	"profile":      strProp("grading profile used: cnsa2, nist, eu or sa"),
 	"filesScanned": intProp("files read (scan only)"),
 	"counts": object(map[string]any{
 		"critical": intProp("quantum-vulnerable"),
@@ -92,6 +92,7 @@ var findingsSchema = object(map[string]any{
 		"ok":       intProp("ready"),
 	}, levels...),
 	"findingsTotal": intProp("findings in all, suppressed ones left out"),
+	"placesToFix":   intProp("places the findings to fix are in: a function, config file, dependency or server each; several findings in one place are one change"),
 	"truncated":     map[string]any{"type": "boolean", "description": "true when findings lists only the first part"},
 	"findings": map[string]any{"type": "array", "description": "the findings, at most 100; explain gives the details of a ruleId",
 		"items": object(map[string]any{
@@ -101,6 +102,7 @@ var findingsSchema = object(map[string]any{
 			"keySize":   intProp("key size in bits, when known"),
 			"path":      strProp("file, relative to the scanned folder"),
 			"line":      intProp("line in the file"),
+			"function":  strProp("function the finding is in, when known"),
 			"endpoint":  strProp("server, for probe findings"),
 			"waitingOn": strProp("why the fix waits on others (a library, a standard), when it does"),
 		}, "ruleId", "level", "algorithm")},
@@ -466,6 +468,9 @@ func findingsResult(r *model.ScanResult) map[string]any {
 		if f.Location.Line > 0 {
 			item["line"] = f.Location.Line
 		}
+		if f.Function != "" {
+			item["function"] = f.Function
+		}
 		if f.Location.Endpoint != "" {
 			item["endpoint"] = f.Location.Endpoint
 		}
@@ -474,7 +479,7 @@ func findingsResult(r *model.ScanResult) map[string]any {
 		}
 		list = append(list, item)
 	}
-	sc := map[string]any{"counts": counts, "findingsTotal": total, "truncated": total > len(list), "findings": list}
+	sc := map[string]any{"counts": counts, "findingsTotal": total, "placesToFix": len(r.Places()), "truncated": total > len(list), "findings": list}
 	if r.Grade != "" {
 		sc["grade"] = r.Grade
 	}

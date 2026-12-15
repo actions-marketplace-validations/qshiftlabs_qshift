@@ -28,8 +28,8 @@ manifest = {
     "version": bare,
     "description": description,
     "long_description": "qshift scans a project folder for cryptography a quantum computer will break (RSA, ECC, "
-    "Diffie-Hellman) and cryptography that is weak today, grades it A+ to F against CNSA 2.0, NIST IR 8547 or "
-    "the EU mechanisms list, and says how to fix each finding. It also checks live TLS and SSH servers for "
+    "Diffie-Hellman) and cryptography that is weak today, grades it A+ to F against CNSA 2.0, NIST IR 8547, "
+    "the EU mechanisms list or the Saudi NCS-2, and says how to fix each finding. It also checks live TLS and SSH servers for "
     "post-quantum key exchange. It runs on your computer and writes no files; nothing is sent to us.",
     "author": {"name": "QShift Labs", "email": "hello@qshiftlabs.com", "url": "https://qshiftlabs.com"},
     "repository": {"type": "git", "url": repo},
