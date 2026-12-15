@@ -112,7 +112,7 @@ func writeGroup(w io.Writer, title string, group []model.Finding) {
 			fmt.Fprintf(w, "      %s: %s\n", p, model.PurposeNote(p))
 		}
 		if f.Via != "" {
-			fmt.Fprintf(w, "      set by: %s\n", Clean(f.Via))
+			fmt.Fprintf(w, "      via: %s\n", Clean(f.Via))
 		}
 		if f.WaitingOn != "" {
 			fmt.Fprintf(w, "      waiting on: %s\n", Clean(f.WaitingOn))

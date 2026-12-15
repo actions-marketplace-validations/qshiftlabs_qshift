@@ -372,6 +372,12 @@ func TestServerEndOfSupport(t *testing.T) {
 // dropBigHello is a middlebox in front of addr that closes connections whose first TLS record is larger than limit
 func dropBigHello(t *testing.T, addr string, limit int) string {
 	t.Helper()
+	return dropHello(t, addr, func(rec []byte) bool { return len(rec) > 5+limit })
+}
+
+// dropHello puts a box in front of addr that closes connections whose first TLS record matches drop.
+func dropHello(t *testing.T, addr string, drop func(rec []byte) bool) string {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -389,7 +395,8 @@ func dropBigHello(t *testing.T, addr string, limit int) string {
 				if _, err := io.ReadFull(c, head); err != nil {
 					return
 				}
-				if int(head[3])<<8|int(head[4]) > limit {
+				head = append(head, make([]byte, int(head[3])<<8|int(head[4]))...)
+				if _, err := io.ReadFull(c, head[5:]); err != nil || drop(head) {
 					return
 				}
 				b, err := net.Dial("tcp", addr)
@@ -432,6 +439,66 @@ func TestPQHelloBreaks(t *testing.T) {
 	if slices.Contains(ruleIDs(r.Findings(time.Now())), "tls-pq-not-preferred") {
 		t.Errorf("classic retry was taken as the browser's group")
 	}
+	if r.PQHelloCause != "size" {
+		t.Errorf("box dropping big hellos: cause %q, want size", r.PQHelloCause)
+	}
+
+	//a box that refuses the group, whatever the size
+	r, err = Probe(dropHello(t, addr, func(rec []byte) bool { return slices.Contains(offeredGroups(rec), 0x11ec) }), Options{Timeout: 3 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.PQHelloBreaks || r.PQHelloCause != "group" || !has(r) {
+		t.Errorf("box refusing X25519MLKEM768: breaks %v cause %q, notes %v", r.PQHelloBreaks, r.PQHelloCause, r.Notes)
+	}
+}
+
+func TestPaddedHello(t *testing.T) {
+	h := hello{host: "example.com", tls13: true, groups: classicGroups, suites: tls13Suites}
+	if n := len(h.marshal()); n > 400 {
+		t.Fatalf("unpadded hello %d bytes", n)
+	}
+	h.padTo = browserHelloSize
+	rec := h.marshal()
+	if len(rec) != browserHelloSize || int(rec[3])<<8|int(rec[4]) != browserHelloSize-5 {
+		t.Fatalf("padded hello %d bytes, record length %d", len(rec), int(rec[3])<<8|int(rec[4]))
+	}
+	if !slices.Equal(offeredGroups(rec), classicGroups) {
+		t.Fatalf("groups %v", offeredGroups(rec))
+	}
+}
+
+// offeredGroups reads supported_groups from a ClientHello record.
+func offeredGroups(rec []byte) []uint16 {
+	if len(rec) < 5+4+2+32+1 {
+		return nil
+	}
+	b := rec[5+4+2+32:]
+	skip := func(n int) bool {
+		if len(b) < n {
+			return false
+		}
+		b = b[n:]
+		return true
+	}
+	if !skip(1+int(b[0])) || len(b) < 2 || !skip(2+(int(b[0])<<8|int(b[1]))) || len(b) < 1 || !skip(1+int(b[0])) || !skip(2) {
+		return nil
+	}
+	for len(b) >= 4 {
+		typ, n := int(b[0])<<8|int(b[1]), int(b[2])<<8|int(b[3])
+		if len(b) < 4+n {
+			return nil
+		}
+		if typ == extSupportedGroups && n >= 2 {
+			var out []uint16
+			for d := b[6 : 4+n]; len(d) >= 2; d = d[2:] {
+				out = append(out, uint16(d[0])<<8|uint16(d[1]))
+			}
+			return out
+		}
+		b = b[4+n:]
+	}
+	return nil
 }
 
 func TestCheckBackendsMixed(t *testing.T) {

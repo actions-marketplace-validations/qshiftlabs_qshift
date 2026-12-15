@@ -39,6 +39,7 @@ const (
 	extSupportedVersions = 0x002b
 	extPSKModes          = 0x002d
 	extKeyShare          = 0x0033
+	extPadding           = 0x0015
 	extRenegotiationInfo = 0xff01
 
 	maxRecord = 1 << 14
@@ -97,6 +98,7 @@ type hello struct {
 	tls13   bool     // add supported_versions with TLS 1.3 only and an empty key_share
 	groups  []uint16 // supported_groups
 	suites  []uint16
+	padTo   int // pad the record to this many bytes with the padding extension (RFC 7685)
 }
 
 func (h hello) marshal() []byte {
@@ -149,6 +151,10 @@ func (h hello) marshal() []byte {
 		addExt(&ext, extSupportedVersions, func(b *bytes.Buffer) { b.Write([]byte{2, 0x03, 0x04}) })
 		addExt(&ext, extPSKModes, func(b *bytes.Buffer) { b.Write([]byte{1, 1}) })
 		addExt(&ext, extKeyShare, func(b *bytes.Buffer) { put16(b, 0) })
+	}
+	//record header 5, handshake header 4, extensions length 2, padding extension header 4
+	if fill := h.padTo - (5 + 4 + body.Len() + 2 + ext.Len() + 4); fill >= 0 {
+		addExt(&ext, extPadding, func(b *bytes.Buffer) { b.Write(make([]byte, fill)) })
 	}
 	put16(&body, uint16(ext.Len()))
 	body.Write(ext.Bytes())

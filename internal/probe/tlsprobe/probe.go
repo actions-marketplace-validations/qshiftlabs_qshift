@@ -94,6 +94,8 @@ type Result struct {
 	StartTLS string `json:"startTLS,omitempty"`
 	// PQHelloBreaks is true when a browser-like handshake offering a post-quantum group fails and a classic-only one works
 	PQHelloBreaks bool `json:"pqHelloBreaks,omitempty"`
+	// PQHelloCause says why: "size" when a classic ClientHello padded to the same size fails too, "group" when it gets through
+	PQHelloCause string `json:"pqHelloCause,omitempty"`
 	// JWKS is the login token key set the site publishes through OpenID Connect or OAuth discovery
 	JWKS *JWKS `json:"jwks,omitempty"`
 	// Backends is one handshake per address of the name, when it resolves to more than one
@@ -291,6 +293,25 @@ func isRefusal(err error) bool {
 	return strings.Contains(s, "connection reset") || strings.Contains(s, "broken pipe")
 }
 
+// browserHelloSize is the record a browser-like client sends with an X25519MLKEM768 key share
+const browserHelloSize = 1550
+
+// helloBreakCause sends a classic ClientHello padded to the size of the browser-like one: when it gets an answer the size is fine and the post-quantum group itself is refused
+func helloBreakCause(opts Options, addr string) string {
+	h := hello{host: opts.ServerName, tls13: true, groups: classicGroups, suites: tls13Suites}
+	if _, err := exchange(opts, addr, h); err != nil {
+		return ""
+	}
+	h.padTo = browserHelloSize
+	for try := 0; try < 2; try++ {
+		if _, err := exchange(opts, addr, h); err == nil {
+			return "group"
+		}
+		time.Sleep(retryPause)
+	}
+	return "size"
+}
+
 // fetchChain does a real handshake with a current Go client to read the certificates and the default group.
 func fetchChain(res *Result, addr string, opts Options) {
 	browser := browserConfig(opts.ServerName)
@@ -306,6 +327,7 @@ func fetchChain(res *Result, addr string, opts Options) {
 				conn, err = c3, nil
 			} else {
 				res.PQHelloBreaks = true
+				res.PQHelloCause = helloBreakCause(opts, addr)
 				res.Notes = append(res.Notes, "a browser-like handshake offering X25519MLKEM768 failed twice ("+err3.Error()+") while the same client with classic groups only got through")
 				conn, err = c2, nil
 			}
@@ -441,8 +463,17 @@ func (r *Result) Findings(now time.Time) []model.Finding {
 		}
 	}
 	if r.PQHelloBreaks {
-		add("tls-pq-hello-breaks", model.LevelHigh, "X25519MLKEM768", "key-agree", "A handshake like current browsers send (X25519MLKEM768 offered first, a ClientHello of about 1.5 KB in two TCP segments) fails, while the same client offering classic groups only gets through: Chrome, Edge and Firefox visitors may not reach this server at all",
-			"Update the server or the device in front of it (load balancer, firewall, IPS) so it accepts large ClientHellos split over two TCP segments, or allows X25519MLKEM768. Confirm with: openssl s_client -connect "+r.Address+" -groups X25519MLKEM768:X25519 (OpenSSL 3.5+).")
+		why, fix := "", "Update the server or the device in front of it (load balancer, firewall, IPS) so it accepts large ClientHellos split over two TCP segments, or allows X25519MLKEM768."
+		switch r.PQHelloCause {
+		case "size":
+			why = ". A classic ClientHello padded to the same size fails too, so the size is the cause: something in the path drops large ClientHellos"
+			fix = "Update or reconfigure the device in front of the server (load balancer, firewall, IPS, VPN) so it accepts ClientHellos of about 1.5 KB split over two TCP segments; a path MTU problem shows the same way."
+		case "group":
+			why = ". A classic ClientHello padded to the same size gets through, so the size is not the cause: the server or a device that reads the handshake refuses the X25519MLKEM768 group itself"
+			fix = "Update the server's TLS library (OpenSSL 3.5 or newer, or the vendor's current release) or the inspecting device in front of it so it accepts X25519MLKEM768."
+		}
+		add("tls-pq-hello-breaks", model.LevelHigh, "X25519MLKEM768", "key-agree", "A handshake like current browsers send (X25519MLKEM768 offered first, a ClientHello of about 1.5 KB in two TCP segments) fails, while the same client offering classic groups only gets through: Chrome, Edge and Firefox visitors may not reach this server at all"+why,
+			fix+" Confirm with: openssl s_client -connect "+r.Address+" -groups X25519MLKEM768:X25519 (OpenSSL 3.5+).")
 	}
 	if r.WeakCipher != "" {
 		add("tls-weak-cipher", model.LevelHigh, r.WeakCipher, "cipher", "Server accepts broken "+r.WeakCipher+" cipher suites, which can be attacked today",
