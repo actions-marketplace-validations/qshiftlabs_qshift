@@ -24,7 +24,7 @@ match:
   patterns:
     - '(?i)^\s*KexAlgorithms\s+([^\s\-#][^#]*[\s,])?[+^]?mlkem768x25519-sha256\b'
 finding:
-  algorithm: mlkem768x25519
+  algorithm: mlkem768x25519-sha256
   primitive: key-agreement
   level: medium
   confidence: high

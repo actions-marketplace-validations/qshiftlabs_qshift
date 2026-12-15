@@ -25,7 +25,7 @@ func addReportFlags(fs *flag.FlagSet) *reportFlags {
 		title:       fs.String("title", "", "name shown on the HTML report (default: the folder or the servers)"),
 		mdPath:      fs.String("markdown", "", "also write a short Markdown summary to this file"),
 		failOn:      fs.String("fail-on", "", "exit 1 when a finding at this level or worse exists: critical, high or medium"),
-		profile:     fs.String("profile", grade.ProfileCNSA2, "grading profile: cnsa2 (NSA CNSA 2.0), nist (NIST IR 8547) or eu (ECCG Agreed Cryptographic Mechanisms 3.0)"),
+		profile:     fs.String("profile", grade.ProfileCNSA2, "grading profile: cnsa2 (NSA CNSA 2.0), nist (NIST IR 8547) eu (ECCG Agreed Cryptographic Mechanisms 3.0) or sa (Saudi NCA NCS-2:2026)"),
 	}
 }
 

@@ -445,7 +445,7 @@ func writeJSONError(w http.ResponseWriter, status int, msg string) {
 	json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
-// probe checks one target: GET /v1/probe?target=host[:port]|tls://host:port|ssh://host[:port]|smtp://host[:port]...&profile=cnsa2|nist|eu
+// probe checks one target: GET /v1/probe?target=host[:port]|tls://host:port|ssh://host[:port]|smtp://host[:port]...&profile=cnsa2|nist|eu|sa
 func (s *probeServer) probe(w http.ResponseWriter, r *http.Request) {
 	if !s.authorized(w, r) {
 		return

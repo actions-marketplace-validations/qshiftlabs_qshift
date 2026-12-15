@@ -62,8 +62,8 @@ func strProp(desc string) map[string]any {
 	return map[string]any{"type": "string", "description": desc}
 }
 
-var profileProp = map[string]any{"type": "string", "enum": []string{"cnsa2", "nist", "eu"},
-	"description": "grading profile: cnsa2 (NSA CNSA 2.0, default), nist (NIST IR 8547) or eu (ECCG ACM 3.0)"}
+var profileProp = map[string]any{"type": "string", "enum": []string{"cnsa2", "nist", "eu", "sa"},
+	"description": "grading profile: cnsa2 (NSA CNSA 2.0, default), nist (NIST IR 8547), eu (ECCG ACM 3.0) or sa (Saudi NCA NCS-2:2026)"}
 
 func intProp(desc string) map[string]any {
 	return map[string]any{"type": "integer", "description": desc}
@@ -82,7 +82,7 @@ var levels = []string{"critical", "high", "medium", "info", "ok"}
 // findingsSchema is the structured result of scan and probe
 var findingsSchema = object(map[string]any{
 	"grade":        strProp("A+ to F; missing when nothing could be graded"),
-	"profile":      strProp("grading profile used: cnsa2, nist or eu"),
+	"profile":      strProp("grading profile used: cnsa2, nist, eu or sa"),
 	"filesScanned": intProp("files read (scan only)"),
 	"counts": object(map[string]any{
 		"critical": intProp("quantum-vulnerable"),

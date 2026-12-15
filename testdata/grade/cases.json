@@ -4,7 +4,9 @@
     "nistApproved": ["ML-KEM-768", "ML-KEM-512/768", "ML-KEM-512/768 or ML-DSA-44/65", "ML-DSA-65", "SLH-DSA", "X25519MLKEM768", "SecP256r1MLKEM768", "mlkem768x25519-sha256", "MLKEM768"],
     "notNistApproved": ["", "768", "RSA", "X25519MLKEM768, x25519", "sntrup761x25519-sha512", "X25519Kyber768Draft00", "AES-128", "ECDSA/ECDH", "ML-KEM-768 or RSA", "mlkem768x25519-sha256, sntrup761x25519-sha512"],
     "euAgreed": ["ML-KEM-768", "ML-KEM-1024", "ML-KEM-768/1024", "ML-KEM-768/ML-DSA-65", "ML-KEM-1024 or ML-DSA-87", "ML-DSA-65", "SLH-DSA", "LMS", "XMSS", "FrodoKEM-976", "X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "mlkem768x25519-sha256", "MLKEM1024"],
-    "notEuAgreed": ["", "768", "ML-KEM-512", "ML-KEM-512/768", "ML-DSA-44", "ML-DSA-44/65", "ML-KEM-512/768 or ML-DSA-44/65", "ML-KEM-7680", "sntrup761x25519-sha512", "X25519Kyber768Draft00", "RSA", "AES-128", "X25519MLKEM768, x25519", "Kyber/Dilithium (pre-standard)"]
+    "notEuAgreed": ["", "768", "ML-KEM-512", "ML-KEM-512/768", "ML-DSA-44", "ML-DSA-44/65", "ML-KEM-512/768 or ML-DSA-44/65", "ML-KEM-7680", "sntrup761x25519-sha512", "X25519Kyber768Draft00", "RSA", "AES-128", "X25519MLKEM768, x25519", "Kyber/Dilithium (pre-standard)"],
+    "saAccepted": ["ML-KEM-768", "ML-KEM-1024", "ML-KEM-768/1024", "ML-DSA-65", "ML-DSA-87", "SLH-DSA", "LMS", "XMSS", "FrodoKEM-976", "FrodoKEM-1344", "SecP384r1MLKEM1024", "mlkem768x25519-sha256", "mlkem768nistp256-sha256", "mlkem1024nistp384-sha384", "mlkem768-sha256", "mlkem1024-sha384", "ML-KEM-768 / mlkem768x25519-sha256"],
+    "notSaAccepted": ["", "768", "ML-KEM-512", "ML-DSA-44", "X25519MLKEM768", "SecP256r1MLKEM768", "MLKEM768X25519", "mlkem768x25519", "ML-KEM-768 + X25519", "ML-DSA-65+Ed25519 or ML-KEM-768+X25519 (OpenPGP)", "sntrup761x25519-sha512", "HQC", "Falcon/SPHINCS+", "AES-128", "SecP384r1MLKEM1024, X25519MLKEM768"]
   },
   "cases": [
     {"name": "empty", "profile": "cnsa2", "findings": [], "grade": "A+", "counts": {"critical": 0, "high": 0, "medium": 0, "info": 0, "ok": 0, "endpointHigh": 0, "waiting": 0}},
@@ -58,6 +60,10 @@
     {"name": "eu keeps ML-KEM-512 and ML-DSA-44 below the profile", "profile": "eu", "findings": [{"level": "medium", "algorithm": "ML-KEM-512/768"}, {"level": "medium", "algorithm": "ML-DSA-44"}, {"level": "medium", "algorithm": "sntrup761x25519-sha512"}, {"level": "medium", "algorithm": "AES-128"}],
      "grade": "B", "counts": {"critical": 0, "high": 0, "medium": 4, "info": 0, "ok": 0, "endpointHigh": 0, "waiting": 0}},
     {"name": "eu leaves quantum-vulnerable and weak findings alone", "profile": "eu", "findings": [{"level": "critical", "algorithm": "ML-KEM-768"}, {"level": "high", "algorithm": "SHA-1"}],
-     "grade": "D", "counts": {"critical": 1, "high": 1, "medium": 0, "info": 0, "ok": 0, "endpointHigh": 0, "waiting": 0}}
+     "grade": "D", "counts": {"critical": 1, "high": 1, "medium": 0, "info": 0, "ok": 0, "endpointHigh": 0, "waiting": 0}},
+    {"name": "sa accepts ML-KEM-768, ML-DSA-65, P-384 hybrids and the listed SSH methods", "profile": "sa", "findings": [{"level": "medium", "algorithm": "ML-KEM-768/ML-DSA-65"}, {"level": "medium", "algorithm": "SecP384r1MLKEM1024"}, {"level": "medium", "algorithm": "mlkem768x25519-sha256"}, {"level": "medium", "algorithm": "SLH-DSA"}, {"level": "medium", "algorithm": "FrodoKEM-976"}],
+     "grade": "A+", "counts": {"critical": 0, "high": 0, "medium": 0, "info": 0, "ok": 5, "endpointHigh": 0, "waiting": 0}},
+    {"name": "sa keeps X25519 and P-256 hybrids outside SSH, ML-KEM-512 and ML-DSA-44 below the profile", "profile": "sa", "findings": [{"level": "medium", "algorithm": "X25519MLKEM768"}, {"level": "medium", "algorithm": "SecP256r1MLKEM768"}, {"level": "medium", "algorithm": "ML-KEM-768 + X25519"}, {"level": "medium", "algorithm": "MLKEM768X25519"}, {"level": "medium", "algorithm": "ML-DSA-44"}, {"level": "medium", "algorithm": "ML-KEM-512/768"}],
+     "grade": "B", "counts": {"critical": 0, "high": 0, "medium": 6, "info": 0, "ok": 0, "endpointHigh": 0, "waiting": 0}}
   ]
 }

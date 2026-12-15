@@ -443,6 +443,16 @@
    "url": "https://rulebook.sama.gov.sa/en/enhancement-operational-resilience-address-quantum-computing-risks"
   },
   {
+   "date": "2026-12-13",
+   "jurisdiction": "Saudi Arabia",
+   "body": "National Cybersecurity Authority (NCA)",
+   "document": "National Cryptographic Standards NCS-2:2026 (13 December 2026), Sections 2-5, 4-1-2 and 5-1-7; supersedes NCS-1:2020",
+   "kind": "requirement",
+   "scope": "National entities in Saudi Arabia: minimum cryptography for civilian and commercial systems; published on this date, with no start date or transition period stated",
+   "text": "Every cryptographic system and protocol must withstand quantum computers, through post-quantum algorithms (ML-KEM, FrodoKEM, ML-DSA, SLH-DSA), pre-shared keys or quantum key distribution; a post-quantum algorithm must be used in a hybrid scheme with an approved classical one, and every certificate must include a post-quantum CA signature. P-256 and Curve25519 were removed from the accepted curves, which now start at P-384 (they remain only inside the hybrid SSH key exchanges mlkem768nistp256-sha256 and mlkem768x25519-sha256), and RSA and finite-field DH need at least 3072 bits.",
+   "url": "https://nca.gov.sa/en/regulatory-documents/frameworks-and-standard-list/ncs/"
+  },
+  {
    "date": "2029",
    "jurisdiction": "Google",
    "body": "Google",
