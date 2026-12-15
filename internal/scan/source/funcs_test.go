@@ -15,7 +15,7 @@ func TestFuncNames(t *testing.T) {
 		{"go", "var allowed = []jose.SignatureAlgorithm{\n\tjose.RS256,\n}\n\nvar (\n\tkem = hpke.DHKEM(ecdh.X25519())\n\tdigests = map[string]crypto.Hash{\n\t\t\"md5\": crypto.MD5,\n\t}\n)\n\nfunc f() {\n\tx = []int{\n\t\t1,\n\t}\n}\n",
 			map[int]string{2: "allowed", 6: "", 8: "digests", 14: "f"}},
 		{"swift", "struct K {\n    public init(backing: Key) {\n        let k = P256.Signing.PrivateKey()\n    }\n    required init?(coder: C) {\n    }\n    func sign() {\n    }\n}\n",
-			map[int]string{1: "", 3: "init", 5: "init", 7: "sign", 9: ""}},
+			map[int]string{1: "", 3: "init (line 2)", 5: "init (line 5)", 7: "sign", 9: ""}},
 		{"go", "var algs = []jose.SignatureAlgorithm{jose.RS256}\n\nfunc New(\n\ta A,\n\tb B,\n\tc C,\n\td D,\n) (*X, error) {\n\tk := jose.SigningKey{Algorithm: jose.RS256}\n}\n",
 			map[int]string{1: "algs", 9: "New"}},
 		{"go", "func outer() {\n\tf := func() {\n\t\tx()\n\t}\n\ts := \"}\"\n\ty()\n}\n", map[int]string{3: "outer", 6: "outer"}},
@@ -33,6 +33,8 @@ func TestFuncNames(t *testing.T) {
 		{"rust", "pub fn keygen() -> Key {\n    let c = '{';\n    RsaPrivateKey::new(&mut rng, 2048)\n}\nstatic X: u8 = 1;\n", map[int]string{3: "keygen", 5: ""}},
 		{"lua", "local function sign(d)\n  return rsa:sign(d)\nend\nlocal x = md5(1)\n", map[int]string{2: "sign", 4: ""}},
 		{"lua", "local schema = {\n  alg = {\n    \"RS256\",\n  },\n}\nlocal function f()\n  local t = {\n    rsa = 1,\n  }\nend\nlocal y = 1\n", map[int]string{3: "schema", 8: "f", 11: ""}},
+		{"erlang", "-module(a).\nh(0) ->\n    crypto:hash(md5, a);\nh(N) ->\n    crypto:hash(sha, N).\n", map[int]string{3: "h", 5: "h"}},
+		{"java", "class A {\n  void sign(byte[] b) {\n    x();\n  }\n  void sign(String s) {\n    y();\n  }\n}\n", map[int]string{3: "sign (line 2)", 6: "sign (line 5)"}},
 		{"erlang", "-module(a).\nhash(X) ->\n    crypto:hash(md5, X).\nsign(Y) -> ok.\n", map[int]string{3: "hash", 4: "sign"}},
 		{"shell", "make_key() {\n  openssl genrsa 2048\n}\nopenssl md5 f\n", map[int]string{2: "make_key", 4: ""}},
 	}
@@ -43,6 +45,14 @@ func TestFuncNames(t *testing.T) {
 			if got := names[ln-1]; got != want {
 				t.Errorf("%s line %d %q: got %q, want %q", c.lang, ln, lines[ln-1], got, want)
 			}
+		}
+	}
+}
+
+func TestBareName(t *testing.T) {
+	for in, want := range map[string]string{"generate": "generate", "S.generate": "generate", "init (line 12)": "init", "K.sign (line 3)": "sign", "": ""} {
+		if got := bareName(in); got != want {
+			t.Errorf("bareName(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

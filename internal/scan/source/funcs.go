@@ -2,6 +2,7 @@ package source
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -71,6 +72,7 @@ func funcNames(lang string, lines []string, comments []bool) []string {
 		return nil
 	}
 	names := make([]string, len(lines))
+	header := make([]int, len(lines))
 	for i := range lines {
 		if comments[i] {
 			continue
@@ -83,9 +85,42 @@ func funcNames(lang string, lines []string, comments []bool) []string {
 		//a later header inside this body is nested, so it overwrites the outer name on its own lines
 		for j := i; j <= end; j++ {
 			names[j] = name
+			header[j] = i
 		}
 	}
+	//Erlang and Elixir clauses of one name are one function
+	if lang != "erlang" {
+		keepApart(names, header)
+	}
 	return names
+}
+
+// keepApart names same-name functions of one file with their header line (overloads, several Swift init
+// or Go init), so each stays its own place: "sign (line 40)"
+func keepApart(names []string, header []int) {
+	headers := map[string]map[int]bool{}
+	for j, n := range names {
+		if n == "" {
+			continue
+		}
+		if headers[n] == nil {
+			headers[n] = map[int]bool{}
+		}
+		headers[n][header[j]] = true
+	}
+	for j, n := range names {
+		if len(headers[n]) > 1 {
+			names[j] = n + " (line " + strconv.Itoa(header[j]+1) + ")"
+		}
+	}
+}
+
+// bareName is the function name a downgrade rule matches: no type and no " (line N)"
+func bareName(fn string) string {
+	if k := strings.Index(fn, " ("); k >= 0 {
+		fn = fn[:k]
+	}
+	return fn[strings.LastIndex(fn, ".")+1:]
 }
 
 // headerFinder returns a function that reads a definition header at line i, or nil for an unknown language
