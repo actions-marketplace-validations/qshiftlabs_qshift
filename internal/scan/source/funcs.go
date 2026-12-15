@@ -350,6 +350,19 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 	indent := len(lines[i]) - len(strings.TrimLeft(lines[i], " \t"))
 	switch kind {
 	case braces:
+		//an expression body that opens a list over the next lines: fun algs() = listOf(\n "RSA",\n)
+		if rest := expressionRest(lines[i]); rest != "" && !strings.Contains(rest, "{") && !balanced(rest) {
+			depth := nesting(rest)
+			for j := i + 1; j <= last; j++ {
+				if comments[j] {
+					continue
+				}
+				if depth += nesting(lines[j]); depth <= 0 {
+					return j
+				}
+			}
+			return i
+		}
 		depth, opened := 0, false
 		for j := i; j <= last; j++ {
 			if comments[j] {
@@ -432,22 +445,38 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 var exprBody = regexp.MustCompile(`^\s*(?::\s*[^{};=]+?)?\s*=>?(?:\s|$)`)
 
 // expressionBody reports a header line whose function is one expression that ends on the same line:
-// fun f() = x. "fun f() =" or "= listOf(" go on over the next lines and keep the old reading.
+// fun f() = x. "fun f() =" goes on over the next lines and keeps the brace reading; "= listOf(" ends where the list closes.
 func expressionBody(line string) bool {
+	rest := expressionRest(line)
+	return rest != "" && balanced(rest)
+}
+
+// expressionRest is the expression after "= " or "=> " of a header line without a block, "" when there is none
+func expressionRest(line string) string {
 	k := strings.LastIndex(line, ")")
 	if k < 0 || strings.Contains(line[k:], "{") {
-		return false
+		return ""
 	}
 	m := exprBody.FindStringIndex(line[k+1:])
 	if m == nil {
-		return false
+		return ""
 	}
-	rest := strings.TrimSpace(line[k+1+m[1]:])
-	return rest != "" && balanced(rest)
+	return strings.TrimSpace(line[k+1+m[1]:])
 }
 
 // balanced reports a piece of code whose (, [ and { all close on it, outside "strings"
 func balanced(s string) bool {
+	depth, open := scanNesting(s)
+	return depth == 0 && !open
+}
+
+// nesting is how many (, [ and { a line opens minus the ones it closes, outside "strings" and // comments
+func nesting(s string) int {
+	depth, _ := scanNesting(s)
+	return depth
+}
+
+func scanNesting(s string) (int, bool) {
 	depth := 0
 	var q byte
 	for k := 0; k < len(s); k++ {
@@ -461,13 +490,15 @@ func balanced(s string) bool {
 			}
 		case c == '"' || c == '\'' || c == '`':
 			q = c
+		case c == '/' && k+1 < len(s) && s[k+1] == '/':
+			return depth, false
 		case c == '(' || c == '[' || c == '{':
 			depth++
 		case c == ')' || c == ']' || c == '}':
 			depth--
 		}
 	}
-	return depth == 0 && q == 0
+	return depth, q != 0
 }
 
 // endsDeclaration reports a header line that ends with ; outside a // comment: int f(void);
