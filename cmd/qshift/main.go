@@ -423,6 +423,7 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 		}
 		deps.MarkUsage(depFindings, list, onSkip)
 		findings = append(findings, depFindings...)
+		findings = deps.MarkGoTLSDefault(findings, list, onSkip)
 		files += depFiles
 	}
 	if img != nil {

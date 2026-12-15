@@ -1,0 +1,115 @@
+package source
+
+import (
+	"regexp"
+	"strings"
+
+	"github.com/qshiftlabs/qshift/internal/model"
+)
+
+// #[cfg(test)], #[cfg(all(test, ...))] and #[cfg(any(test, ...))] on the next item
+var rustCfgTest = regexp.MustCompile(`^\s*#\[cfg\((?:(?:all|any)\(\s*)?test\b`)
+
+// rustTestLines marks the lines of Rust items under #[cfg(test)]: inline test modules and helpers. The
+// item runs from the attribute to the brace that closes its first block, or to its first ; when it has none.
+func rustTestLines(lines []string) []bool {
+	var in []bool
+	for i := 0; i < len(lines); i++ {
+		if !rustCfgTest.MatchString(lines[i]) {
+			continue
+		}
+		if in == nil {
+			in = make([]bool, len(lines))
+		}
+		end := rustItemEnd(lines, i+1)
+		for j := i; j <= end && j < len(lines); j++ {
+			in[j] = true
+		}
+		i = end
+	}
+	return in
+}
+
+// rustItemEnd returns the last line of the item that starts at or after line from: braces are counted
+// outside strings, character literals and comments.
+func rustItemEnd(lines []string, from int) int {
+	depth, opened := 0, false
+	block := false
+	for i := from; i < len(lines); i++ {
+		l := lines[i]
+		for k := 0; k < len(l); k++ {
+			c := l[k]
+			if block {
+				if c == '*' && k+1 < len(l) && l[k+1] == '/' {
+					block = false
+					k++
+				}
+				continue
+			}
+			switch {
+			case c == '/' && k+1 < len(l) && l[k+1] == '/':
+				k = len(l)
+			case c == '/' && k+1 < len(l) && l[k+1] == '*':
+				block = true
+				k++
+			case c == '"':
+				k = skipRustString(l, k)
+			case c == '\'' && k+2 < len(l) && (l[k+2] == '\'' || l[k+1] == '\\'):
+				//a character literal: '{', '\n', '\''
+				if j := strings.IndexByte(l[k+2:], '\''); j >= 0 {
+					k += 2 + j
+				}
+			case c == '{':
+				depth++
+				opened = true
+			case c == '}':
+				depth--
+				if opened && depth == 0 {
+					return i
+				}
+			case c == ';' && !opened && depth == 0:
+				return i
+			}
+		}
+	}
+	return len(lines) - 1
+}
+
+// skipRustString returns the index of the quote that closes the string starting at k
+func skipRustString(l string, k int) int {
+	for j := k + 1; j < len(l); j++ {
+		if l[j] == '\\' {
+			j++
+			continue
+		}
+		if l[j] == '"' {
+			return j
+		}
+	}
+	return len(l)
+}
+
+// rustInlineTests handles findings in #[cfg(test)] items of a Rust file the way test files are handled:
+// dropped, or with tests kept and marked with TestReason; noIgnores keeps them as they are.
+func rustInlineTests(fs []model.Finding, content []byte, tests, noIgnores bool) []model.Finding {
+	if noIgnores || len(fs) == 0 || !strings.Contains(string(content), "cfg(") {
+		return fs
+	}
+	in := rustTestLines(SplitLines(content))
+	if in == nil {
+		return fs
+	}
+	out := fs[:0]
+	for _, f := range fs {
+		if l := f.Location.Line; l > 0 && l <= len(in) && in[l-1] {
+			if !tests {
+				continue
+			}
+			if !f.Suppressed {
+				f.Suppressed, f.SuppressReason = true, TestReason
+			}
+		}
+		out = append(out, f)
+	}
+	return out
+}

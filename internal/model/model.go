@@ -85,14 +85,17 @@ type Finding struct {
 	Algorithm string   `json:"algorithm"`
 	Primitive string   `json:"primitive,omitempty"`
 	// Purpose is key exchange, signature or both, for public-key uses (PurposeOf)
-	Purpose        string `json:"purpose,omitempty"`
-	KeySize        int    `json:"keySize,omitempty"`
-	Level          Level  `json:"level"`
-	Confidence     string `json:"confidence,omitempty"`
-	Description    string `json:"description,omitempty"`
-	CNSA2          string `json:"cnsa2,omitempty"`
-	Fix            string `json:"fix,omitempty"`
-	FixDocURL      string `json:"fixDocUrl,omitempty"`
+	Purpose     string `json:"purpose,omitempty"`
+	KeySize     int    `json:"keySize,omitempty"`
+	Level       Level  `json:"level"`
+	Confidence  string `json:"confidence,omitempty"`
+	Description string `json:"description,omitempty"`
+	CNSA2       string `json:"cnsa2,omitempty"`
+	Fix         string `json:"fix,omitempty"`
+	FixDocURL   string `json:"fixDocUrl,omitempty"`
+	// Via names the library or toolchain default that picks the algorithm when the code only selects the
+	// component ("go-libp2p Noise", "Go crypto/tls default"); empty when the code names the algorithm itself
+	Via            string `json:"via,omitempty"`
 	Snippet        string `json:"snippet,omitempty"`
 	Suppressed     bool   `json:"suppressed,omitempty"`
 	SuppressReason string `json:"suppressReason,omitempty"`

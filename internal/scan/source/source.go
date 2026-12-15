@@ -515,8 +515,11 @@ func ScanFiles(list []walk.File, set *rules.Set, opts Options) ([]model.Finding,
 		if opts.OnFile != nil {
 			opts.OnFile(DisplayLanguage(f.Rel, lang))
 		}
-		findings = append(findings, ScanFile(f.Rel, lang, content, set.ForLanguage(lang))...)
-		findings = append(findings, keyfiles.Embedded(f.Rel, content, time.Now())...)
+		found := append(ScanFile(f.Rel, lang, content, set.ForLanguage(lang)), keyfiles.Embedded(f.Rel, content, time.Now())...)
+		if lang == "rust" {
+			found = rustInlineTests(found, content, opts.Tests, opts.NoDefaultIgnores)
+		}
+		findings = append(findings, found...)
 		if opts.Inventory != nil && opts.OnInventory != nil {
 			if inv := ScanFile(f.Rel, lang, content, opts.Inventory.ForLanguage(lang)); len(inv) > 0 {
 				opts.OnInventory(inv)
@@ -660,6 +663,7 @@ func ScanFile(rel, lang string, content []byte, rs []*rules.Rule) []model.Findin
 				CNSA2:       r.Finding.CNSA2,
 				Fix:         r.Finding.Fix,
 				FixDocURL:   r.Finding.FixDoc,
+				Via:         r.Finding.Via,
 				Snippet:     Snippet(text),
 			}
 			if viaConst {

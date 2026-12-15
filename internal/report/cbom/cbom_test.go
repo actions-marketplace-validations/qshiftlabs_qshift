@@ -533,3 +533,23 @@ func TestInventoryOnlyInCBOM(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultNoteNotInCBOM(t *testing.T) {
+	note := model.Finding{RuleID: "go-tls-hybrid-default", Kind: model.KindConfig, Location: model.Location{Path: "go.mod", Line: 3},
+		Algorithm: "X25519MLKEM768", Primitive: "key-agreement", Level: model.LevelInfo, Via: "Go crypto/tls default (go 1.26 in go.mod)"}
+	noise := model.Finding{RuleID: "go-libp2p-noise", Kind: model.KindSource, Location: model.Location{Path: "p2p.go", Line: 7},
+		Algorithm: "X25519 (libp2p Noise)", Primitive: "key-agreement", Level: model.LevelCritical, Via: "go-libp2p Noise"}
+	res := sample()
+	res.Findings = []model.Finding{note, noise}
+	var buf bytes.Buffer
+	if err := Write(&buf, res, "1.6"); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if strings.Contains(out, "X25519MLKEM768") && strings.Contains(out, "go.mod") {
+		t.Error("default note listed as a crypto asset")
+	}
+	if !strings.Contains(out, "p2p.go") {
+		t.Error("Noise finding missing")
+	}
+}

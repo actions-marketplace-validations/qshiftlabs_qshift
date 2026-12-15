@@ -32,7 +32,7 @@ func scanUsage(t *testing.T, files map[string]string) map[string]model.Finding {
 	MarkUsage(fs, list, nil)
 	out := map[string]model.Finding{}
 	for _, f := range fs {
-		if f.RuleID != "dep-end-of-support" {
+		if f.RuleID != "dep-end-of-support" && f.Package != nil {
 			out[f.Package.Name] = f
 		}
 	}

@@ -1,0 +1,33 @@
+id: rust-vodozemac-x25519
+language: rust
+description: X25519 key agreement from vodozemac (Matrix Olm sessions, Curve25519 device keys, pk_encryption, ECIES, HPKE)
+match:
+  requires_import:
+    - "vodozemac"
+  patterns:
+    - '\b(?:olm::(?:Account|Session)\b|Curve25519(?:PublicKey|SecretKey)\b|pk_encryption::Pk(?:En|De)cryption\b|(?:ecies|hpke)::)'
+finding:
+  algorithm: X25519 (Olm, vodozemac)
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  via: vodozemac
+  cnsa2: "Quantum-vulnerable key exchange: Olm sessions and the Curve25519 device keys agree on keys with X25519 only, so recorded messages and the Megolm session keys sent over Olm can be decrypted once X25519 falls. vodozemac has no post-quantum algorithm yet."
+  fix: "Nothing to switch to in vodozemac today: follow the Matrix spec work on a post-quantum Olm (hybrid with ML-KEM) and plan the move. Megolm itself is symmetric and can stay."
+---
+id: rust-vodozemac-ed25519
+language: rust
+description: Ed25519 signatures from vodozemac (Matrix device and cross-signing keys)
+match:
+  requires_import:
+    - "vodozemac"
+  patterns:
+    - '\bEd25519(?:PublicKey|SecretKey|Keypair|Signature)\b'
+finding:
+  algorithm: Ed25519 (vodozemac)
+  primitive: signature
+  level: critical
+  confidence: high
+  via: vodozemac
+  cnsa2: "Quantum-vulnerable signature for device and cross-signing keys."
+  fix: "Plan the move to ML-DSA once the Matrix spec defines post-quantum device and cross-signing keys."

@@ -70,13 +70,15 @@ const MaxBlockLines = 40
 
 // FindingSpec is copied into every finding of the rule.
 type FindingSpec struct {
-	Algorithm      string `yaml:"algorithm"`
-	Primitive      string `yaml:"primitive"`
-	Level          string `yaml:"level"`
-	Confidence     string `yaml:"confidence"`
-	CNSA2          string `yaml:"cnsa2"`
-	Fix            string `yaml:"fix"`
-	FixDoc         string `yaml:"fix_doc"`
+	Algorithm  string `yaml:"algorithm"`
+	Primitive  string `yaml:"primitive"`
+	Level      string `yaml:"level"`
+	Confidence string `yaml:"confidence"`
+	CNSA2      string `yaml:"cnsa2"`
+	Fix        string `yaml:"fix"`
+	FixDoc     string `yaml:"fix_doc"`
+	// Via names the library default that picks the algorithm (model.Finding.Via)
+	Via            string `yaml:"via"`
 	KeySizeCapture string `yaml:"key_size_capture"`
 	// Downgrade lowers the level when the matched line also matches Pattern (for example usedforsecurity=False)
 	// and not NotPattern, and, when Function is set, the function the line is in has a name that matches Function and

@@ -297,6 +297,10 @@ var notAlgorithm = map[string]bool{
 }
 
 func (b *builder) finding(f model.Finding) {
+	//a note on a library or toolchain default is not crypto in the code (go-tls-hybrid-default)
+	if f.Level == model.LevelInfo && f.Via != "" {
+		return
+	}
 	//servers are described from res.Endpoints, which has the full lists: their findings only grade what they name
 	if f.Kind == model.KindEndpoint {
 		for _, name := range strings.Split(f.Algorithm, ", ") {
