@@ -1041,6 +1041,13 @@ var ruleCases = []ruleCase{
 
 	//ruby
 	{"ruby dh", "a.rb", "ruby", "require 'openssl'\ndh = OpenSSL::PKey::DH.new(2048)\n", []string{"ruby-openssl-dh-dsa"}, model.LevelCritical},
+	{"ruby ecdh dh_compute_key", "token.rb", "ruby", "require 'openssl'\nkey = OpenSSL::PKey::EC.new(pem)\npoint = OpenSSL::PKey::EC::Point.new(group, bn)\nsecret = key.dh_compute_key(point)\n", []string{"ruby-openssl-ec-ecx", "ruby-openssl-key-agreement"}, model.LevelCritical},
+	{"ruby pkey derive", "a.rb", "ruby", "require 'openssl'\nalice = OpenSSL::PKey.read(pem)\nshared = alice.derive(bob_pub)\n", []string{"ruby-openssl-key-agreement"}, model.LevelCritical},
+	{"ruby dh compute_key", "a.rb", "ruby", "require 'openssl'\ndh = OpenSSL::PKey::DH.new(params)\nz = dh.compute_key(peer.pub_key)\n", []string{"ruby-openssl-dh-dsa", "ruby-openssl-key-agreement"}, model.LevelCritical},
+	{"ruby dh compute_key hash arg", "a.rb", "ruby", "require 'openssl'\nx = OpenSSL::PKey.read(pem)\nz = OpenSSL::BN.new(dh.compute_key(result[:server_dh_pubkey]), 2)\n", []string{"ruby-openssl-key-agreement"}, model.LevelCritical},
+	{"ruby hybrid mlkem x25519 half", "a.rb", "ruby", "require 'openssl'\npk = OpenSSL::PKey.new_raw_public_key(X25519, b)\ns = digest(ecdh.mlkem.decapsulate(ct) + ecdh.x25519.derive(pk))\n", nil, ""},
+	{"ruby derive without pkey", "a.rb", "ruby", "require 'openssl'\nchild = master.derive(index)\nkey = generator.derive(\"m/44'/0'\")\n", nil, ""},
+	{"ruby derive literal or two args", "a.rb", "ruby", "require 'openssl'\nk = OpenSSL::PKey::EC.generate('prime256v1')\nchild = node.derive(0)\nchild = node.derive(i, true)\npath = keys.derive(\"m/0\")\n", []string{"ruby-openssl-ec-ecx"}, model.LevelCritical},
 	{"ruby avatar color", "a.rb", "ruby", "require 'digest'\nDigest::MD5.hexdigest(username)[0...15].to_i(16) % COLORS.length\n", []string{"ruby-weak-hash"}, "info"},
 	{"ruby cache key", "a.rb", "ruby", "require 'digest'\n@@cache_key = Digest::SHA1.hexdigest(cache_key + name)[0..10]\n", []string{"ruby-weak-hash"}, "info"},
 	{"ruby short hash of a token", "a.rb", "ruby", "require 'digest'\nid = Digest::SHA1.hexdigest(api_token)[0..10]\n", []string{"ruby-weak-hash"}, "high"},
