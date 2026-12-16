@@ -290,7 +290,7 @@ finding:
   level: critical
   confidence: high
   cnsa2: "Quantum-vulnerable token signatures. Replace with ML-DSA-87 once your token libraries and clients support it."
-  fix: "Plan ML-DSA tokens (draft JOSE ML-DSA algorithms); keep token lifetimes short and make the algorithm a setting."
+  fix: "Plan ML-DSA tokens (ML-DSA for JOSE, RFC 9964); keep token lifetimes short and make the algorithm a setting."
 ---
 id: java-bouncycastle-classic
 language: java

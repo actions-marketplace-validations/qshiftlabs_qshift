@@ -51,7 +51,8 @@ var funcHeaderList = map[string][]funcHeader{
 		{regexp.MustCompile(`^\s*(?:(?:public|private|internal|fileprivate|open|static|class|override|final|mutating|nonmutating|nonisolated|@\w+)\s+)*func\s+(\w+)`), braces},
 		{regexp.MustCompile(`^\s*(?:(?:public|private|internal|fileprivate|open|override|required|convenience|nonisolated|@\w+)\s+)*(init|deinit)\b[?!]?\s*[(<{]`), braces},
 	},
-	"dart":     {{regexp.MustCompile(`^\s*(?:(?:static|external)\s+)*(?:[\w<>?,\[\]]+)\s+(\w+)\s*\([^;]*\)\s*(?:async\s*\*?\s*)?\{`), braces}},
+	//a return type may be generic with spaces (Map<String, List<int>>), the body a block or => expression
+	"dart":     {{regexp.MustCompile(`^\s*(?:(?:static|external|@\w+)\s+)*[\w.]+(?:<[^()=;{}]*>)?\??\s+(\w+)\s*(?:<[^()]*>)?\s*\([^;]*\)\s*(?:async\s*\*?\s*|sync\s*\*\s*)?(?:\{|=>)`), braces}},
 	"solidity": {{regexp.MustCompile(`^\s*function\s+(\w+)\s*\(`), braces}, {regexp.MustCompile(`^\s*(constructor)\s*\(`), braces}},
 	"shell":    {{regexp.MustCompile(`^\s*(?:function\s+)?([\w.:-]+)\s*\(\s*\)\s*\{?\s*$`), braces}, {regexp.MustCompile(`^\s*function\s+([\w.:-]+)\s*\{?\s*$`), braces}},
 	"python":   {{regexp.MustCompile(`^\s*(?:async\s+)?def\s+(\w+)\s*\(`), indented}},
@@ -266,7 +267,7 @@ func headerFinder(lang string) func(lines []string, i int) (string, bodyKind, bo
 				return erlangClause(lines, i)
 			}
 			for _, h := range hs {
-				if m := h.re.FindStringSubmatch(lines[i]); m != nil && !cWord[m[1]] && !strings.HasPrefix(strings.TrimSpace(lines[i]), "return ") {
+				if m := h.re.FindStringSubmatch(lines[i]); m != nil && !cWord[m[1]] && !cWord[firstWord(lines[i])] {
 					return m[1], h.body, true
 				}
 			}
@@ -297,6 +298,18 @@ func headerFinder(lang string) func(lines []string, i int) (string, bodyKind, bo
 		}
 	}
 	return nil
+}
+
+// firstWord is the leading identifier of a line: return, case or await there starts a statement, not a header
+func firstWord(line string) string {
+	t := strings.TrimLeft(line, " \t")
+	k := strings.IndexFunc(t, func(r rune) bool {
+		return !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+	})
+	if k < 0 {
+		return t
+	}
+	return t[:k]
 }
 
 // inGoVarBlock reports a line inside a var ( ... ) block

@@ -57,6 +57,10 @@ func TestFuncNames(t *testing.T) {
 		{"python", "class A:\n    def key(self):\n        a()\n\nclass B:\n    def key(self):\n        b()\n", map[int]string{3: "A.key", 7: "B.key"}},
 		{"erlang", "-module(a).\nhash(X) ->\n    crypto:hash(md5, X).\nsign(Y) -> ok.\n", map[int]string{3: "hash", 4: "sign"}},
 		{"shell", "make_key() {\n  openssl genrsa 2048\n}\nopenssl md5 f\n", map[int]string{2: "make_key", 4: ""}},
+		{"dart", "List<Digest> digests(List<int> b) => List.of([md5, sha1]);\nfinal k = md5;\n", map[int]string{1: "digests", 2: ""}},
+		{"dart", "Map<String, List<int>> algs() {\n  return {'md5': md5};\n}\n@override\nFuture<Uint8List> sign(Uint8List d) async {\n  rsa();\n}\nStream<int> keys() async* {\n  yield 1;\n}\n", map[int]string{2: "algs", 6: "sign", 9: "keys"}},
+		{"dart", "List<Hash> algs() => [\n  md5,\n  sha1,\n];\nT pick<T>(T a) => a;\nfinal x = 1;\n", map[int]string{2: "algs", 3: "algs", 5: "pick", 6: ""}},
+		{"dart", "String f(Alg a) {\n  return switch (a) {\n    case Rsa(bits) => 'rsa',\n    _ => md5(a),\n  };\n}\n", map[int]string{3: "f", 4: "f"}},
 	}
 	for _, c := range cases {
 		lines := strings.Split(c.src, "\n")

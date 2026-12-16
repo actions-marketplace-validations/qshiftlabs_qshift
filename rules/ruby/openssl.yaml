@@ -44,6 +44,26 @@ finding:
   cnsa2: "Quantum-vulnerable. Replace with ML-DSA-87 (signatures) or ML-KEM-1024 (key agreement)."
   fix: "With OpenSSL 3.5+ use OpenSSL::PKey.generate_key(\"ML-DSA-87\") and OpenSSL::PKey.generate_key(\"ML-KEM-1024\")."
 ---
+id: ruby-openssl-key-agreement
+language: ruby
+description: ECDH or DH shared secret with OpenSSL::PKey (dh_compute_key, compute_key, derive)
+match:
+  requires_import:
+    - "OpenSSL::PKey"
+  patterns:
+    - '\.dh_compute_key\s*\('
+    - '\.compute_key\s*\(\s*[A-Za-z_@][\w@.:\[\]]*\s*\)'
+    - '\.derive\s*\(\s*[A-Za-z_@][\w@.:\[\]]*\s*\)'
+  not_patterns:
+    - '(?i)mlkem|ml_kem|ml-kem|encapsulate'
+finding:
+  algorithm: ECDH/DH
+  primitive: key-agreement
+  level: critical
+  confidence: medium
+  cnsa2: "Quantum-vulnerable key agreement: data protected with this shared secret can be recorded now and opened later. CNSA 2.0 replacement: ML-KEM-1024."
+  fix: "Move to ML-KEM-1024 (or a hybrid with X25519) for the shared secret. ruby/openssl's development branch adds PKey#encapsulate for ML-KEM keys on OpenSSL 3.5 (not in 4.0.2); for a protocol you do not control (payment tokens, a peer's format), switch when it gets a post-quantum version."
+---
 id: ruby-openssl-weak-cipher
 language: ruby
 description: DES, 3DES, RC4, RC2, Blowfish, IDEA or CAST5 from OpenSSL::Cipher

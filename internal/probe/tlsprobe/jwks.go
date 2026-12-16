@@ -26,7 +26,7 @@ type JWKS struct {
 // JWK is one key of a JWKS
 type JWK = jose.Key
 
-// WaitJOSE is the Finding.WaitingOn of classic token signing keys: no post-quantum JWT signatures in common use yet.
+// WaitJOSE is the Finding.WaitingOn of classic token signing keys: post-quantum JWT signatures are not in common use yet.
 const WaitJOSE = "identity providers and JWT libraries"
 
 const (
@@ -144,7 +144,7 @@ func (r *Result) jwksFindings(add func(id string, lvl model.Level, alg, prim, de
 	}
 	if len(classic) > 0 && len(pq) == 0 {
 		f := add("jwks-key-classic", model.LevelCritical, uniq(classic), "signature", "Login tokens are signed with classic keys ("+uniq(classic)+")"+at+": a future quantum computer could forge them",
-			"Nothing to change now: post-quantum JWT signatures (ML-DSA for JOSE) are still an IETF draft and not offered by common identity providers. Keep signing keys rotating automatically, so the switch is a normal key rotation.")
+			"Nothing to change now: post-quantum JWT signatures (ML-DSA for JOSE, RFC 9964 since May 2026) are not offered by common identity providers yet. Keep signing keys rotating automatically, so the switch is a normal key rotation.")
 		f.WaitingOn = WaitJOSE
 	}
 	if len(pq) > 0 {

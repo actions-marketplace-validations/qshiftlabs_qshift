@@ -17,5 +17,5 @@ finding:
   primitive: signature
   level: critical
   confidence: medium
-  cnsa2: "Quantum-vulnerable signature. JOSE ML-DSA algorithms are still being standardized; plan ML-DSA-87."
+  cnsa2: "Quantum-vulnerable signature. ML-DSA for JOSE is standardized (RFC 9964); plan ML-DSA-87 once your JWT library supports it."
   fix: "Keep the algorithm configurable and tokens short-lived; switch to ML-DSA when your JWT library supports it."
