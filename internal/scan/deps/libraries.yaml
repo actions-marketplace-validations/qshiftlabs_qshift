@@ -337,4 +337,4 @@
   level: info
   problem: "This library has only classic public-key algorithms (RSA, ECDSA), no ML-KEM or ML-DSA."
   cnsa2: "Plan the move to ML-KEM-1024 and ML-DSA-87 in another library."
-  fix: "lua-resty-openssl 1.9.0+ with OpenSSL 3.5 makes ML-KEM and ML-DSA keys; keep JWT algorithms configurable until JOSE has ML-DSA."
+  fix: "lua-resty-openssl 1.9.0+ with OpenSSL 3.5 makes ML-KEM and ML-DSA keys; keep JWT algorithms configurable until your JWT library has ML-DSA (RFC 9964)."

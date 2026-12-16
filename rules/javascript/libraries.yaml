@@ -208,7 +208,7 @@ finding:
   level: critical
   confidence: high
   cnsa2: "Quantum-vulnerable. Mail and files encrypted today can be recorded and opened later; OpenPGP post-quantum keys combine ML-KEM with X25519 and ML-DSA with Ed25519."
-  fix: "Use the post-quantum key type when your openpgp.js version has it (draft-ietf-openpgp-pqc), and re-encrypt long-lived data; until then prefer type 'ecc' over RSA."
+  fix: "Use the post-quantum key type when your openpgp.js version has it (RFC 9980), and re-encrypt long-lived data; until then prefer type 'ecc' over RSA."
   key_size_capture: 'rsaBits\s*:\s*(\d+)'
 ---
 id: js-ssh2-classic-key
