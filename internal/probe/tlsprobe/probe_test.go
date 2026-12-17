@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"io"
 	"math/big"
 	"net"
@@ -341,6 +342,64 @@ func TestPQNotPreferred(t *testing.T) {
 	}
 	if got := rules(0, hybrid, classic); got["tls-pq-not-preferred"] {
 		t.Errorf("default unknown: %v", got)
+	}
+}
+
+func TestUncheckedGroups(t *testing.T) {
+	idx := func(name string) int {
+		return slices.IndexFunc(Groups, func(g GroupInfo) bool { return g.Name == name })
+	}
+	timeout := errors.New("i/o timeout")
+	errs := func(set map[string]error) []error {
+		out := make([]error, len(Groups))
+		for n, e := range set {
+			out[idx(n)] = e
+		}
+		return out
+	}
+	x := Groups[idx("X25519MLKEM768")]
+	//a timeout on the hybrid group with no browser-like handshake: not checked
+	if got := uncheckedGroups(errs(map[string]error{"X25519MLKEM768": timeout, "MLKEM1024": timeout}), nil, 0); !slices.Equal(got, []string{"MLKEM1024", "X25519MLKEM768"}) {
+		t.Errorf("timeouts: %v", got)
+	}
+	//the browser-like handshake settles X25519MLKEM768
+	if got := uncheckedGroups(errs(map[string]error{"X25519MLKEM768": timeout}), nil, 0x001d); len(got) != 0 {
+		t.Errorf("settled by default group: %v", got)
+	}
+	//a reset is a refusal only when the server also closes on a classic group it lacks
+	if got := uncheckedGroups(errs(map[string]error{"X25519MLKEM768": errNoAnswer}), nil, 0); !slices.Equal(got, []string{"X25519MLKEM768"}) {
+		t.Errorf("close on the hybrid only: %v", got)
+	}
+	if got := uncheckedGroups(errs(map[string]error{"X25519MLKEM768": errNoAnswer, "ffdhe2048": errNoAnswer}), nil, 0); len(got) != 0 {
+		t.Errorf("server closes to refuse: %v", got)
+	}
+	if got := uncheckedGroups(errs(map[string]error{"X25519MLKEM768": timeout}), []GroupInfo{x}, 0); len(got) != 0 {
+		t.Errorf("found groups are not unchecked: %v", got)
+	}
+	if got := uncheckedGroups(errs(map[string]error{"X25519Kyber768Draft00": timeout, "x448": timeout}), nil, 0); len(got) != 0 {
+		t.Errorf("draft and classic groups are left out: %v", got)
+	}
+
+	classic := Groups[idx("x25519")]
+	rules := func(r *Result) map[string]string {
+		got := map[string]string{}
+		for _, f := range r.Findings(time.Now()) {
+			got[f.RuleID] = f.Description
+		}
+		return got
+	}
+	tls13 := map[uint16]bool{VersionTLS13: true}
+	got := rules(&Result{Address: "h:443", versions: tls13, Groups: []GroupInfo{classic}, Unchecked: []string{"X25519MLKEM768"}})
+	if _, bad := got["tls-no-pq-kex"]; bad || got["tls-pq-kex-unchecked"] == "" {
+		t.Errorf("hybrid not checked must not read as classic only: %v", got)
+	}
+	got = rules(&Result{Address: "h:443", versions: tls13, Groups: []GroupInfo{classic}, Unchecked: []string{"MLKEM1024"}})
+	if !strings.Contains(got["tls-no-pq-kex"], "MLKEM1024") {
+		t.Errorf("refused hybrid stays critical and names the unchecked group: %v", got)
+	}
+	got = rules(&Result{Address: "h:443", versions: tls13, Groups: []GroupInfo{x, classic}, Unchecked: []string{"SecP384r1MLKEM1024"}})
+	if !strings.Contains(got["tls-pq-kex-below-cnsa2"], "could not be checked") {
+		t.Errorf("below CNSA 2.0 should say ML-KEM-1024 was not checked: %v", got)
 	}
 }
 
