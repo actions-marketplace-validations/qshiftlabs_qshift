@@ -242,10 +242,11 @@ func capital(s string) string {
 }
 
 // ChromeDistrustP256 is when Chrome stops trusting certificate authorities with an ECDSA P-256 key
-// (blog.google/security/keeping-https-connections-safe-in-chrome, 2026-12-03)
+// (blog.google/security/keeping-https-connections-safe-in-chrome, 2026-12-03); Edge does the same that day
+// (Edge blog 2026-12-04) and Apple blocks its P-256 CA certificates then (Apple Root Program Policy 2.1, 1.7.1)
 const ChromeDistrustP256 = "2027-03-15"
 
-// WindowsDistrustP256Root is when Windows stops trusting ECDSA P-256 root certificates, Edge follows on ChromeDistrustP256
+// WindowsDistrustP256Root is when Windows stops trusting ECDSA P-256 root certificates
 // (Microsoft Trusted Root Program announcement, 2026-12-04)
 const WindowsDistrustP256Root = "2027-02-23"
 
@@ -336,10 +337,10 @@ func ChromeP256CA(chain []*x509.Certificate, loc model.Location) []model.Finding
 		f := certFinding(loc)
 		f.RuleID, f.Level, f.Algorithm, f.KeySize, f.Cert = "cert-ca-p256-chrome", model.LevelMedium, in.KeyAlg, in.KeyBits, &in
 		f.Snippet = "CA certificate: " + in.Subject
-		f.Description = "The certificate chains to a certificate authority with an ECDSA P-256 key (" + in.Subject + "): Chrome stops trusting these on " + ChromeDistrustP256 + " and shows a full-page warning"
+		f.Description = "The certificate chains to a certificate authority with an ECDSA P-256 key (" + in.Subject + "): Chrome and Edge stop trusting these on " + ChromeDistrustP256 + " and show a full-page warning, and Apple blocks such CA certificates the same day"
 		by := ChromeDistrustP256
 		if selfSigned(c) {
-			f.Description += "; this is the root, and Windows stops trusting P-256 roots on " + WindowsDistrustP256Root + ", Edge on " + ChromeDistrustP256
+			f.Description += "; this is the root, and Windows stops trusting P-256 roots earlier, on " + WindowsDistrustP256Root
 			by = WindowsDistrustP256Root
 		}
 		f.Fix = "Get a certificate from a CA whose keys are ECDSA P-384 or RSA (ask your CA or hosting provider for such a chain) and install it before " + by + "."

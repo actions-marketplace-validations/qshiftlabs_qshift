@@ -77,12 +77,14 @@ func VersionName(v uint16) string {
 
 // Result is everything learned about one TLS endpoint.
 type Result struct {
-	Address  string       `json:"address"`
-	Versions []string     `json:"versions"`
-	Groups   []GroupInfo  `json:"groups"`
-	Default  string       `json:"defaultGroup,omitempty"` // what a current Go client negotiates
-	Chain    []certs.Info `json:"certificates,omitempty"`
-	Trusted  bool         `json:"trusted"`
+	Address  string      `json:"address"`
+	Versions []string    `json:"versions"`
+	Groups   []GroupInfo `json:"groups"`
+	// Unchecked are post-quantum groups whose own test got no clear answer (timeout, reset, closed) twice, so they are neither offered nor refused
+	Unchecked []string     `json:"uncheckedGroups,omitempty"`
+	Default   string       `json:"defaultGroup,omitempty"` // what a current Go client negotiates
+	Chain     []certs.Info `json:"certificates,omitempty"`
+	Trusted   bool         `json:"trusted"`
 	// RSAKex is true when the server accepts TLS 1.2 cipher suites with RSA key transport (TLS_RSA_*)
 	RSAKex bool `json:"rsaKeyExchange"`
 	// WeakCipher names the broken cipher family (RC4, 3DES, DES, export, NULL) the server picked when offered only those
@@ -227,12 +229,14 @@ func Probe(addr string, opts Options) (*Result, error) {
 		}
 	})
 	supported := make([]bool, len(Groups))
+	groupErr := make([]error, len(Groups))
 	for i, g := range Groups {
 		wg.Go(func() {
 			r, err := exchange(addr, hello{host: opts.ServerName, tls13: true, groups: []uint16{g.ID}, suites: tls13Suites})
 			mu.Lock()
 			defer mu.Unlock()
 			note(err)
+			groupErr[i] = err
 			if err == nil && !r.alert && r.version == VersionTLS13 && r.group == g.ID {
 				supported[i] = true
 				res.versions[VersionTLS13] = true
@@ -271,6 +275,10 @@ func Probe(addr string, opts Options) (*Result, error) {
 			}
 		}
 	}
+	res.Unchecked = uncheckedGroups(groupErr, res.Groups, res.defaultID)
+	if len(res.Unchecked) > 0 {
+		res.Notes = append(res.Notes, "could not check "+strings.Join(res.Unchecked, ", ")+": the test got no answer twice (no alert), so it is not counted as offered or refused")
+	}
 	if len(res.chain) > 0 && opts.StartTLS == "" {
 		detectSoftware(res, addr, opts)
 		detectJWKS(res, addr, opts)
@@ -282,6 +290,33 @@ func Probe(addr string, opts Options) (*Result, error) {
 		}
 	}
 	return res, nil
+}
+
+// uncheckedGroups names the post-quantum groups whose test ended without an alert or a ServerHello (errs by index of Groups).
+// A reset or close counts as a refusal only when the server also closes on a classic group it lacks, since a rate limiter
+// does the same. X25519MLKEM768 is settled when a browser-like TLS 1.3 handshake, which offers it first, got through;
+// the old Kyber draft is left out
+func uncheckedGroups(errs []error, found []GroupInfo, defaultID uint16) []string {
+	closesToRefuse := false
+	for i, g := range Groups {
+		if i < len(errs) && errs[i] != nil && g.Kind == KindClassic && isRefusal(errs[i]) && !slices.Contains(found, g) {
+			closesToRefuse = true
+		}
+	}
+	var out []string
+	for i, g := range Groups {
+		if i >= len(errs) || errs[i] == nil || g.Kind == KindClassic || g.ID == 0x6399 || slices.Contains(found, g) {
+			continue
+		}
+		if isRefusal(errs[i]) && closesToRefuse {
+			continue
+		}
+		if g.ID == 0x11ec && defaultID != 0 {
+			continue
+		}
+		out = append(out, g.Name)
+	}
+	return out
 }
 
 // isRefusal is a connection the server ended because it did not like the offer, which is an answer, not an error.
@@ -500,12 +535,27 @@ func (r *Result) Findings(now time.Time) []model.Finding {
 	if std := withoutDraft(pq); len(std) > 0 {
 		pq = std
 	}
+	var cnsaUnchecked []string
+	for _, g := range Groups {
+		if g.CNSA2 && slices.Contains(r.Unchecked, g.Name) {
+			cnsaUnchecked = append(cnsaUnchecked, g.Name)
+		}
+	}
+	notChecked := func(names []string) string {
+		if len(names) == 0 {
+			return ""
+		}
+		return "; the test for " + strings.Join(names, ", ") + " got no answer twice, so that could not be checked"
+	}
 	switch {
+	case len(cnsa) == 0 && len(pq) == 0 && r.versions[VersionTLS13] && slices.Contains(r.Unchecked, "X25519MLKEM768"):
+		add("tls-pq-kex-unchecked", model.LevelInfo, strings.Join(r.Unchecked, ", "), "key-agree", "Post-quantum key exchange could not be checked: the tests for "+strings.Join(r.Unchecked, ", ")+" got no answer twice (no refusal), and a browser-like handshake did not settle it. The server or something in front of it may limit connections",
+			"Check again later. To check by hand: openssl s_client -connect "+r.Address+" -groups X25519MLKEM768 (OpenSSL 3.5+); a handshake that completes means it is offered.")
 	case len(cnsa) == 0 && len(pq) == 0 && r.versions[VersionTLS13]:
-		add("tls-no-pq-kex", model.LevelCritical, strings.Join(classic, ", "), "key-agree", "Key exchange is classic only ("+strings.Join(classic, ", ")+"): traffic recorded today can be decrypted later",
+		add("tls-no-pq-kex", model.LevelCritical, strings.Join(classic, ", "), "key-agree", "Key exchange is classic only ("+strings.Join(classic, ", ")+"): traffic recorded today can be decrypted later"+notChecked(r.Unchecked),
 			"Offer X25519MLKEM768 now (OpenSSL 3.5+, BoringSSL, Go 1.24+, nginx/Apache on OpenSSL 3.5), and SecP384r1MLKEM1024 or MLKEM1024 for CNSA 2.0.")
 	case len(cnsa) == 0 && len(pq) > 0:
-		add("tls-pq-kex-below-cnsa2", model.LevelMedium, strings.Join(pq, ", "), "key-agree", "Post-quantum key exchange is on ("+strings.Join(pq, ", ")+"), but CNSA 2.0 requires ML-KEM-1024",
+		add("tls-pq-kex-below-cnsa2", model.LevelMedium, strings.Join(pq, ", "), "key-agree", "Post-quantum key exchange is on ("+strings.Join(pq, ", ")+"), but CNSA 2.0 requires ML-KEM-1024"+notChecked(cnsaUnchecked),
 			"Also offer SecP384r1MLKEM1024 or MLKEM1024 (OpenSSL 3.5+) next to X25519MLKEM768: browsers do not offer the ML-KEM-1024 groups yet and keep using X25519MLKEM768.")
 	case len(cnsa) > 0:
 		add("tls-pq-kex-cnsa2", model.LevelOK, strings.Join(cnsa, ", "), "key-agree", "Server offers CNSA 2.0 key exchange ("+strings.Join(cnsa, ", ")+")", "")

@@ -24,6 +24,8 @@ const (
 	endKeyword
 	//an Erlang clause, which runs to the line that ends with a full stop
 	clause
+	//a Dart header: braces of named parameters ({a, b}) are no body, an => body runs to its ;
+	dartBody
 )
 
 type funcHeader struct {
@@ -52,7 +54,12 @@ var funcHeaderList = map[string][]funcHeader{
 		{regexp.MustCompile(`^\s*(?:(?:public|private|internal|fileprivate|open|override|required|convenience|nonisolated|@\w+)\s+)*(init|deinit)\b[?!]?\s*[(<{]`), braces},
 	},
 	//a return type may be generic with spaces (Map<String, List<int>>), the body a block or => expression
-	"dart":     {{regexp.MustCompile(`^\s*(?:(?:static|external|@\w+)\s+)*[\w.]+(?:<[^()=;{}]*>)?\??\s+(\w+)\s*(?:<[^()]*>)?\s*\([^;]*\)\s*(?:async\s*\*?\s*|sync\s*\*\s*)?(?:\{|=>)`), braces}},
+	"dart": {
+		{regexp.MustCompile(`^\s*(?:(?:static|external|@\w+)\s+)*[\w.]+(?:<[^()=;{}]*>)?\??\s+(\w+)\s*(?:<[^()]*>)?\s*\([^;]*\)\s*(?:async\s*\*?\s*|sync\s*\*\s*)?(?:\{|=>)`), dartBody},
+		//constructors: factory Hmac.sha1() {, factory RsaPss.sha256({ over several lines, Hmac(this.h) : super(h);
+		{regexp.MustCompile(`^\s*(?:const\s+)?factory\s+([A-Z]\w*(?:\.\w+)?)\s*\(`), dartBody},
+		{regexp.MustCompile(`^\s*(?:const\s+)?([A-Z]\w*(?:\.\w+)?)\s*\([^;()]*\)\s*(?:\{|=>|:)`), dartBody},
+	},
 	"solidity": {{regexp.MustCompile(`^\s*function\s+(\w+)\s*\(`), braces}, {regexp.MustCompile(`^\s*(constructor)\s*\(`), braces}},
 	"shell":    {{regexp.MustCompile(`^\s*(?:function\s+)?([\w.:-]+)\s*\(\s*\)\s*\{?\s*$`), braces}, {regexp.MustCompile(`^\s*function\s+([\w.:-]+)\s*\{?\s*$`), braces}},
 	"python":   {{regexp.MustCompile(`^\s*(?:async\s+)?def\s+(\w+)\s*\(`), indented}},
@@ -360,7 +367,7 @@ func erlangClause(lines []string, i int) (string, bodyKind, bool) {
 // bodyEnd returns the last line of the body that starts at header line i; i when none is found
 func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 	last := min(len(lines)-1, i+maxFuncLines)
-	indent := len(lines[i]) - len(strings.TrimLeft(lines[i], " \t"))
+	indent := indentOf(lines[i])
 	switch kind {
 	case braces:
 		//an expression body that opens a list over the next lines: fun algs() = listOf(\n "RSA",\n)
@@ -414,7 +421,7 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 			if t == "" || comments[j] {
 				continue
 			}
-			if len(lines[j])-len(strings.TrimLeft(lines[j], " \t")) <= indent {
+			if indentOf(lines[j]) <= indent {
 				//a closing bracket of the signature stays in the header: def f(\n  a,\n):
 				if strings.HasPrefix(t, ")") {
 					continue
@@ -424,6 +431,8 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 			end = j
 		}
 		return end
+	case dartBody:
+		return dartBodyEnd(lines, comments, i, last)
 	case endKeyword:
 		//a one-line body: def x = 1, def f, do: x, local function f() return 1 end
 		if t := strings.TrimSpace(lines[i]); strings.HasSuffix(t, " end") || strings.Contains(t, ", do:") || strings.Contains(lines[i], ") =") {
@@ -434,7 +443,7 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 			if t == "" || comments[j] {
 				continue
 			}
-			in := len(lines[j]) - len(strings.TrimLeft(lines[j], " \t"))
+			in := indentOf(lines[j])
 			if in < indent {
 				//the enclosing block ended first: no end of our own was found
 				return i
@@ -522,8 +531,52 @@ func endsDeclaration(line string) bool {
 	return strings.HasSuffix(strings.TrimSpace(line), ";")
 }
 
+// dartBodyEnd ends a Dart function: { } inside the parameter list are named parameters, not the body;
+// a header that ends without a block (=> expression, initializer list, redirect) runs to its ;
+func dartBodyEnd(lines []string, comments []bool, i, last int) int {
+	parens, depth, opened := 0, 0, false
+	for j := i; j <= last; j++ {
+		if comments[j] {
+			continue
+		}
+		if !opened && j > i+maxHeaderLines {
+			return i
+		}
+		for _, c := range codeChars(lines[j], "(){}") {
+			switch {
+			case opened:
+				if c == '{' {
+					depth++
+				} else if c == '}' {
+					if depth--; depth == 0 {
+						return j
+					}
+				}
+			case c == '(':
+				parens++
+			case c == ')':
+				parens = max(parens-1, 0)
+			case c == '{' && parens == 0:
+				depth, opened = 1, true
+			}
+		}
+		if !opened && parens == 0 && endsDeclaration(lines[j]) {
+			return j
+		}
+	}
+	if opened {
+		return last
+	}
+	return i
+}
+
 // codeBraces returns the { and } of a line outside "strings", 'c' characters and // comments
 func codeBraces(line string) []byte {
+	return codeChars(line, "{}")
+}
+
+// codeChars returns the characters of set in a line outside "strings", 'c' characters and // comments
+func codeChars(line, set string) []byte {
 	var out []byte
 	var q byte
 	for k := 0; k < len(line); k++ {
@@ -548,9 +601,14 @@ func codeBraces(line string) []byte {
 			return out
 		case c == '#' && k == 0:
 			return out
-		case c == '{' || c == '}':
+		case strings.IndexByte(set, c) >= 0:
 			out = append(out, c)
 		}
 	}
 	return out
+}
+
+// indentOf is the width of the spaces and tabs a line starts with
+func indentOf(line string) int {
+	return len(line) - len(strings.TrimLeft(line, " \t"))
 }

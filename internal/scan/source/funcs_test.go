@@ -60,6 +60,10 @@ func TestFuncNames(t *testing.T) {
 		{"dart", "List<Digest> digests(List<int> b) => List.of([md5, sha1]);\nfinal k = md5;\n", map[int]string{1: "digests", 2: ""}},
 		{"dart", "Map<String, List<int>> algs() {\n  return {'md5': md5};\n}\n@override\nFuture<Uint8List> sign(Uint8List d) async {\n  rsa();\n}\nStream<int> keys() async* {\n  yield 1;\n}\n", map[int]string{2: "algs", 6: "sign", 9: "keys"}},
 		{"dart", "List<Hash> algs() => [\n  md5,\n  sha1,\n];\nT pick<T>(T a) => a;\nfinal x = 1;\n", map[int]string{2: "algs", 3: "algs", 5: "pick", 6: ""}},
+		{"dart", "class Hmac {\n  factory Hmac.sha1() {\n    return Hmac(Sha1());\n  }\n  factory RsaPss.sha256({\n    int nonce = 32,\n  }) {\n    return RsaPss(\n      Sha256(),\n    );\n  }\n  FlutterHmac.sha1() : this(Sha1());\n  factory OAEP(AsymmetricBlockCipher engine,\n          [Uint8List? p]) =>\n      OAEP.withSHA1(engine, p);\n  static final c = Sha1();\n}\n",
+			map[int]string{3: "Hmac.sha1", 9: "RsaPss.sha256", 12: "FlutterHmac.sha1", 15: "OAEP", 16: ""}},
+		{"dart", "class R {\n  static final FactoryConfig c =\n      StaticFactoryConfig(Digest, 'MD4', () => MD4Digest());\n  R() : super(Endian.little, 4, 16);\n  static final d = Make(() => Sha1());\n}\n", map[int]string{3: "", 4: "R", 5: ""}},
+		{"dart", "class K {\n  K(this.h) : super(Sha1()) {\n    x();\n  }\n  void f() {\n    final s = Foo(a);\n    g(Rsa(b));\n  }\n}\n", map[int]string{3: "K", 6: "f", 7: "f"}},
 		{"dart", "String f(Alg a) {\n  return switch (a) {\n    case Rsa(bits) => 'rsa',\n    _ => md5(a),\n  };\n}\n", map[int]string{3: "f", 4: "f"}},
 	}
 	for _, c := range cases {

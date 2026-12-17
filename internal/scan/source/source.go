@@ -637,7 +637,7 @@ func ScanFile(rel, lang string, content []byte, rs []*rules.Rule) []model.Findin
 				if col < 0 {
 					for _, v := range calls[i] {
 						if c := r.MatchLine(v.text); c >= 0 {
-							col, text, via = len(line)-len(strings.TrimLeft(line, " \t")), v.text, v.note
+							col, text, via = indentOf(line), v.text, v.note
 							break
 						}
 					}

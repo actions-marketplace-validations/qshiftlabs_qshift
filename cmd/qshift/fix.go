@@ -33,8 +33,7 @@ func cmdFix(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return exitError
 	}
-	if *format != "text" && *format != "json" {
-		fmt.Fprintln(stderr, "--format must be text or json")
+	if !textOrJSON(*format, stderr) {
 		return exitError
 	}
 	root := "."

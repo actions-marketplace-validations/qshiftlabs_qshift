@@ -27,8 +27,7 @@ func cmdDeadlines(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "deadlines takes no arguments, only flags")
 		return exitError
 	}
-	if *format != "text" && *format != "json" {
-		fmt.Fprintf(stderr, "unknown format %q: use text or json\n", *format)
+	if !textOrJSON(*format, stderr) {
 		return exitError
 	}
 	items, checked := deadlines.Everything()
