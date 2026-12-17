@@ -367,7 +367,7 @@ func erlangClause(lines []string, i int) (string, bodyKind, bool) {
 // bodyEnd returns the last line of the body that starts at header line i; i when none is found
 func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 	last := min(len(lines)-1, i+maxFuncLines)
-	indent := len(lines[i]) - len(strings.TrimLeft(lines[i], " \t"))
+	indent := indentOf(lines[i])
 	switch kind {
 	case braces:
 		//an expression body that opens a list over the next lines: fun algs() = listOf(\n "RSA",\n)
@@ -421,7 +421,7 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 			if t == "" || comments[j] {
 				continue
 			}
-			if len(lines[j])-len(strings.TrimLeft(lines[j], " \t")) <= indent {
+			if indentOf(lines[j]) <= indent {
 				//a closing bracket of the signature stays in the header: def f(\n  a,\n):
 				if strings.HasPrefix(t, ")") {
 					continue
@@ -443,7 +443,7 @@ func bodyEnd(lines []string, comments []bool, i int, kind bodyKind) int {
 			if t == "" || comments[j] {
 				continue
 			}
-			in := len(lines[j]) - len(strings.TrimLeft(lines[j], " \t"))
+			in := indentOf(lines[j])
 			if in < indent {
 				//the enclosing block ended first: no end of our own was found
 				return i
@@ -606,4 +606,9 @@ func codeChars(line, set string) []byte {
 		}
 	}
 	return out
+}
+
+// indentOf is the width of the spaces and tabs a line starts with
+func indentOf(line string) int {
+	return len(line) - len(strings.TrimLeft(line, " \t"))
 }

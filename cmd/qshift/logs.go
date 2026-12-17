@@ -37,8 +37,7 @@ func cmdLogs(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return exitError
 	}
-	if *format != "text" && *format != "json" {
-		fmt.Fprintf(stderr, "unknown format %q: use text or json\n", *format)
+	if !textOrJSON(*format, stderr) {
 		return exitError
 	}
 	if len(files) == 0 {
@@ -126,4 +125,13 @@ func writeLogStats(w io.Writer, s *logs.Stats, top int) {
 	default:
 		fmt.Fprintln(w, "The server already gives post-quantum key exchange to every client that offers it; the classic ones above did not offer it (old browsers, scripts, bots). Updating those clients raises the share.")
 	}
+}
+
+// textOrJSON checks a --format value of a command that writes text or json
+func textOrJSON(format string, stderr io.Writer) bool {
+	if format == "text" || format == "json" {
+		return true
+	}
+	fmt.Fprintf(stderr, "unknown format %q: use text or json\n", format)
+	return false
 }

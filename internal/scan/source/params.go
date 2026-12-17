@@ -76,7 +76,7 @@ func withParams(lang string, lines []string, comments []bool) map[int][]variant 
 		f.line = i
 		var body []int
 		if lang == "python" {
-			body = pyBody(lines, i, len(line)-len(strings.TrimLeft(line, " \t")))
+			body = pyBody(lines, i, indentOf(line))
 		} else {
 			body = braceBody(lines, i, bodyFrom)
 		}
@@ -302,7 +302,7 @@ func pyBody(lines []string, i, indent int) []int {
 		if t == "" {
 			continue
 		}
-		if len(lines[j])-len(strings.TrimLeft(lines[j], " \t")) <= indent {
+		if indentOf(lines[j]) <= indent {
 			break
 		}
 		out = append(out, j)

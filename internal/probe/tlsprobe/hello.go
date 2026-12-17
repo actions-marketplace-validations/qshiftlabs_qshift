@@ -239,24 +239,44 @@ func readReply(r io.Reader) (reply, error) {
 			return reply{alert: true, alertDesc: data[1]}, nil
 		case recordHandshake:
 			hs = append(hs, data...)
-			if len(hs) < 4 {
+			body, err := serverHelloBody(hs)
+			var big helloSizeError
+			if errors.As(err, &big) {
+				return reply{}, fmt.Errorf("%w: not a TLS server?", err)
+			}
+			if err != nil {
+				return reply{}, err
+			}
+			if body == nil {
 				continue
 			}
-			if hs[0] != msgServerHello {
-				return reply{}, fmt.Errorf("unexpected handshake message %d", hs[0])
-			}
-			msgLen := int(hs[1])<<16 | int(hs[2])<<8 | int(hs[3])
-			if msgLen > maxServerHello {
-				return reply{}, fmt.Errorf("ServerHello of %d bytes: not a TLS server?", msgLen)
-			}
-			if len(hs) < 4+msgLen {
-				continue
-			}
-			return parseServerHello(hs[4 : 4+msgLen])
+			return parseServerHello(body)
 		default:
 			return reply{}, fmt.Errorf("unexpected record type %d: not a TLS server?", hdr[0])
 		}
 	}
+}
+
+type helloSizeError int
+
+func (e helloSizeError) Error() string { return fmt.Sprintf("ServerHello of %d bytes", int(e)) }
+
+// serverHelloBody is the ServerHello message once hs holds all of it, nil while more bytes are needed
+func serverHelloBody(hs []byte) ([]byte, error) {
+	if len(hs) < 4 {
+		return nil, nil
+	}
+	if hs[0] != msgServerHello {
+		return nil, fmt.Errorf("unexpected handshake message %d", hs[0])
+	}
+	msgLen := int(hs[1])<<16 | int(hs[2])<<8 | int(hs[3])
+	if msgLen > maxServerHello {
+		return nil, helloSizeError(msgLen)
+	}
+	if len(hs) < 4+msgLen {
+		return nil, nil
+	}
+	return hs[4 : 4+msgLen], nil
 }
 
 func parseServerHello(b []byte) (reply, error) {

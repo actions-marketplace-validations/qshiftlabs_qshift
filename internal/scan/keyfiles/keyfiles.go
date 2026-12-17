@@ -156,23 +156,12 @@ func Embedded(rel string, content []byte, now time.Time) []model.Finding {
 		return nil
 	}
 	var out []model.Finding
-	rest := content
-	for {
-		start := bytes.Index(rest, []byte("-----BEGIN "))
-		if start < 0 {
-			return out
-		}
-		line := 1 + bytes.Count(content[:len(content)-len(rest)+start], []byte("\n"))
-		block, next := pem.Decode(rest[start:])
-		if block == nil {
-			rest = rest[start+len("-----BEGIN "):]
-			continue
-		}
-		rest = next
+	eachPEM(content, func(block *pem.Block, line int) {
 		if block.Type == "CERTIFICATE" || block.Type == "PUBLIC KEY" {
 			out = append(out, pemBlock(model.Location{Path: rel, Line: line}, block, now)...)
 		}
-	}
+	})
+	return out
 }
 
 // secretFile grades the base64 PEM values of TLS Secrets in a Kubernetes manifest, at the line of each value.
@@ -197,11 +186,19 @@ func secretFile(rel string, content []byte, now time.Time) []model.Finding {
 
 func pemFile(rel string, content []byte, now time.Time) []model.Finding {
 	var out []model.Finding
+	eachPEM(content, func(block *pem.Block, line int) {
+		out = append(out, pemBlock(model.Location{Path: rel, Line: line}, block, now)...)
+	})
+	return out
+}
+
+// eachPEM calls fn for every PEM block in content with the line it starts on
+func eachPEM(content []byte, fn func(block *pem.Block, line int)) {
 	rest := content
 	for {
 		start := bytes.Index(rest, []byte("-----BEGIN "))
 		if start < 0 {
-			return out
+			return
 		}
 		line := 1 + bytes.Count(content[:len(content)-len(rest)+start], []byte("\n"))
 		block, next := pem.Decode(rest[start:])
@@ -211,7 +208,7 @@ func pemFile(rel string, content []byte, now time.Time) []model.Finding {
 			continue
 		}
 		rest = next
-		out = append(out, pemBlock(model.Location{Path: rel, Line: line}, block, now)...)
+		fn(block, line)
 	}
 }
 

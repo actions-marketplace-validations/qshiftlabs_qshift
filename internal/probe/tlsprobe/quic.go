@@ -189,21 +189,14 @@ func quicHello(addr string, opts Options) (g uint16, err error) {
 				return 0, err
 			}
 		}
-		hs := stream.contiguous()
-		if len(hs) < 4 {
+		body, err := serverHelloBody(stream.contiguous())
+		if err != nil {
+			return 0, err
+		}
+		if body == nil {
 			continue
 		}
-		if hs[0] != msgServerHello {
-			return 0, fmt.Errorf("unexpected handshake message %d", hs[0])
-		}
-		msgLen := int(hs[1])<<16 | int(hs[2])<<8 | int(hs[3])
-		if msgLen > maxServerHello {
-			return 0, fmt.Errorf("ServerHello of %d bytes", msgLen)
-		}
-		if len(hs) < 4+msgLen {
-			continue
-		}
-		rep, err := parseServerHello(hs[4 : 4+msgLen])
+		rep, err := parseServerHello(body)
 		if err != nil {
 			return 0, err
 		}
