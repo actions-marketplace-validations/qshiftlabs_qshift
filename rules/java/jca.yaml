@@ -222,8 +222,8 @@ language: java
 description: TLS named groups set in code without an ML-KEM group (SSLParameters.setNamedGroups, jdk.tls.namedGroups property)
 match:
   patterns:
-    - '\bsetNamedGroups\s*\(\s*new\s+String\s*\[\s*\]\s*\{\s*("|$)'
-    - '"jdk\.tls\.namedGroups"\s*,\s*"'
+    - '(?i)\bsetNamedGroups\s*\(\s*new\s+String\s*\[\s*\]\s*\{\s*("(x25519|x448|secp\d+r1|ffdhe\d+)"|$)'
+    - '(?i)\b(System|Security)\.setProperty\s*\(\s*"jdk\.tls\.namedGroups"\s*,\s*"\s*(x25519|x448|secp\d+r1|ffdhe\d+)'
   not_patterns:
     - '(?i)mlkem'
   block: true
@@ -237,11 +237,11 @@ finding:
 ---
 id: java-tls-named-groups-pq-below-cnsa2
 language: java
-description: TLS named group list with a hybrid group below CNSA 2.0 (X25519MLKEM768 or SecP256r1MLKEM768)
+description: TLS named groups set in code with a hybrid group below CNSA 2.0 (X25519MLKEM768 or SecP256r1MLKEM768) and no ML-KEM-1024 group
 match:
   patterns:
-    - '(?i)"(x25519mlkem768|secp256r1mlkem768)"'
-    - '(?i)"jdk\.tls\.namedGroups"\s*,\s*"[^"]*\b(x25519mlkem768|secp256r1mlkem768)\b'
+    - '(?i)\bsetNamedGroups\s*\(\s*new\s+String\s*\[\s*\]\s*\{[^}]*"(x25519mlkem768|secp256r1mlkem768)"'
+    - '(?i)\b(System|Security)\.setProperty\s*\(\s*"jdk\.tls\.namedGroups"\s*,\s*"[^"]*\b(x25519mlkem768|secp256r1mlkem768)\b'
   not_patterns:
     - '(?i)mlkem1024'
 finding:
@@ -254,11 +254,11 @@ finding:
 ---
 id: java-tls-named-groups-pq-cnsa2
 language: java
-description: TLS named group list with an ML-KEM-1024 group (SecP384r1MLKEM1024 or MLKEM1024)
+description: TLS named groups set in code with an ML-KEM-1024 group (SecP384r1MLKEM1024 or MLKEM1024)
 match:
   patterns:
-    - '(?i)"(secp384r1mlkem1024|mlkem1024)"'
-    - '(?i)"jdk\.tls\.namedGroups"\s*,\s*"[^"]*\b(secp384r1mlkem1024|mlkem1024)\b'
+    - '(?i)\bsetNamedGroups\s*\(\s*new\s+String\s*\[\s*\]\s*\{[^}]*"(secp384r1mlkem1024|mlkem1024)"'
+    - '(?i)\b(System|Security)\.setProperty\s*\(\s*"jdk\.tls\.namedGroups"\s*,\s*"[^"]*\b(secp384r1mlkem1024|mlkem1024)\b'
 finding:
   algorithm: SecP384r1MLKEM1024
   primitive: key-agreement
