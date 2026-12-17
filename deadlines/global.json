@@ -485,12 +485,22 @@
   {
    "date": "2027-03-15",
    "jurisdiction": "Microsoft Edge",
-   "body": "Microsoft Trusted Root Program",
-   "document": "Announcement: 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates' (2026-12-04)",
+   "body": "Microsoft Edge team",
+   "document": "Blog: 'Post-quantum certificate changes coming to Microsoft Edge' (2026-12-04)",
    "kind": "vendor goal",
-   "scope": "Root certificates in the Microsoft Trusted Root Program, for Microsoft Edge",
-   "text": "Microsoft Edge plans to stop trusting ECDSA P-256 root certificates on the same day as Chrome stops trusting P-256 CA keys.",
-   "url": "https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md"
+   "scope": "Publicly trusted TLS certificates, for Microsoft Edge and WebView2",
+   "text": "Microsoft Edge plans to stop trusting certificate authority keys that use ECDSA P-256, intermediate or root, on the same day as Chrome; sites whose chain includes such a key will get a full-page warning and need a new certificate.",
+   "url": "https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/"
+  },
+  {
+   "date": "2027-03-15",
+   "jurisdiction": "Apple",
+   "body": "Apple Root Program",
+   "document": "Apple Root Program Policy 2.1 (effective 2026-12-10), section 1.7.1",
+   "kind": "vendor goal",
+   "scope": "CA certificates in the Apple Root Program, for every trust purpose on Apple platforms",
+   "text": "Apple will block every CA certificate in its root program that has an ECDSA P-256 key, for every trust purpose; certificates that chain through such a CA need a new chain before then.",
+   "url": "https://github.com/apple/apple-root-program/blob/main/policy.md"
   },
   {
    "date": "2029",

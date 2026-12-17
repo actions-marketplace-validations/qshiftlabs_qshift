@@ -111,7 +111,7 @@ func TestChromeP256CA(t *testing.T) {
 	}
 	sub := ca(k256, true)
 	sub.RawIssuer = []byte("other issuer")
-	if fs := ChromeP256CA([]*x509.Certificate{sub}, model.Location{}); len(fs) != 1 || !strings.Contains(fs[0].Fix, ChromeDistrustP256) || strings.Contains(fs[0].Description, "Windows") {
+	if fs := ChromeP256CA([]*x509.Certificate{sub}, model.Location{}); len(fs) != 1 || !strings.Contains(fs[0].Fix, ChromeDistrustP256) || strings.Contains(fs[0].Description, "Windows") || !strings.Contains(fs[0].Description, "Edge") || !strings.Contains(fs[0].Description, "Apple") {
 		t.Errorf("P-256 intermediate should name only the Chrome date, got %+v", fs)
 	}
 	if fs := ChromeP256CA(chain[:2], model.Location{}); len(fs) != 0 {
