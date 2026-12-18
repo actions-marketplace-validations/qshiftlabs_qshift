@@ -436,7 +436,7 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	}
 	if *tests {
 		for i := range findings {
-			if f := &findings[i]; !f.Suppressed && f.Location.Path != "" && source.IsTestPath(f.Location.Path) {
+			if f := &findings[i]; !f.Suppressed && f.Location.Path != "" && source.IsTestPathIn(root, f.Location.Path) {
 				f.Suppressed, f.SuppressReason = true, source.TestReason
 			}
 		}

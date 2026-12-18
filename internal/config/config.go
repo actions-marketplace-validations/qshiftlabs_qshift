@@ -290,7 +290,7 @@ func (c *Config) Apply(fs []model.Finding) ([]model.Finding, []string) {
 	for i, p := range c.ignore {
 		//folders skipped by default never reach the config, so an entry naming one is not stale
 		dir := strings.ToLower(strings.Trim(p.pattern, "/"))
-		if p.used.Load() == 0 && !defaults[dir] && !walk.TestVectorDir(dir) {
+		if p.used.Load() == 0 && !defaults[dir] && !walk.TestVectorName(path.Base(dir)) {
 			warn = append(warn, fmt.Sprintf("%s: ignore %d (%s) matched no path", name, i+1, p.raw))
 		}
 	}

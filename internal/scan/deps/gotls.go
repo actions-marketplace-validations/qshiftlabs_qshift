@@ -2,6 +2,7 @@ package deps
 
 import (
 	"path"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -52,7 +53,7 @@ func MarkGoTLSDefault(fs []model.Finding, list []walk.File, onSkip func(string, 
 	}
 	var files []walk.File
 	for _, f := range list {
-		if strings.HasSuffix(f.Rel, ".go") && !source.IsTestPath(f.Rel) && mods[moduleOf(f.Rel)] {
+		if strings.HasSuffix(f.Rel, ".go") && !source.IsTestPathIn(strings.TrimSuffix(f.Path, filepath.FromSlash(f.Rel)), f.Rel) && mods[moduleOf(f.Rel)] {
 			files = append(files, f)
 		}
 	}

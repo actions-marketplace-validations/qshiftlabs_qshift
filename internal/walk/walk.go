@@ -19,7 +19,7 @@ type Options struct {
 	// IgnoreDirs are folder names skipped anywhere below the root, matched case-insensitively; "*.tests" matches by suffix, "test*" by prefix,
 	// VersionedDirs matches folders named after a release (curl-8.23.0, boost_1_92_0), which hold a bundled copy,
 	// BundledCryptoDirs a copy of a known crypto library under its plain name (bitcoin src/secp256k1)
-	// and TestVectorDirs folders of test vectors outside src (pyca vectors, wycheproof_testvectors)
+	// and TestVectorDirs folders of test vectors (pyca vectors, wycheproof_testvectors), told from code by content
 	IgnoreDirs []string
 	// Exclude skips files and folders by their slash path relative to the root. It may be called
 	// from several goroutines at once.
@@ -124,7 +124,7 @@ func (l *lister) Entries(p, prefix string, entries []fs.DirEntry) {
 			if l.o.Exclude != nil && l.o.Exclude(rel, true) {
 				continue
 			}
-			if l.ignored(d.Name()) || l.vectors && TestVectorDir(rel) || l.bundled && BundledCopy(full, d.Name()) {
+			if l.ignored(d.Name()) || l.vectors && TestVectorDir(full) || l.bundled && BundledCopy(full, d.Name()) {
 				if l.o.OnIgnoredDir != nil {
 					l.o.OnIgnoredDir(rel)
 				}
@@ -259,21 +259,69 @@ const VersionedDirs = "<name>-<version>"
 // TestVectorDirs in Options.IgnoreDirs skips folders of known-answer test data (TestVectorDir)
 const TestVectorDirs = "<test vectors>"
 
-// TestVectorDir reports whether the folder with slash path rel below the root holds test vectors: its name
-// is vectors or ends in vectors (cryptography_vectors, wycheproof_testvectors) and no folder above it is
-// named src, since below src such names are code (Elasticsearch search/vectors, Qdrant chunked_vectors,
-// .NET System.Numerics.Vectors)
-func TestVectorDir(rel string) bool {
-	parts := strings.Split(strings.ToLower(rel), "/")
-	if !strings.HasSuffix(parts[len(parts)-1], "vectors") {
+// CodeFile reports whether a file name is source code; the source scan sets it, it knows the languages
+var CodeFile = func(name string) bool { return false }
+
+// TestVectorName reports whether a folder name is vectors or ends in vectors (cryptography_vectors,
+// wycheproof_testvectors), the names known-answer test data goes under, but also vector code
+func TestVectorName(name string) bool {
+	return strings.HasSuffix(strings.ToLower(name), "vectors")
+}
+
+// TestVectorDir reports whether the folder dir, named like TestVectorName, holds test vectors and their
+// tools rather than code. It decides by what is inside, as the name alone cannot tell pyca's vectors from
+// Elasticsearch search/vectors or Qdrant chunked_vectors: test data when it has no code, at least as many
+// data files (json, txt, pem...) as code files, or generator tools (gen_vectors, gen/, generate.ts,
+// verify_x.go, sync.py)
+func TestVectorDir(dir string) bool {
+	if !TestVectorName(filepath.Base(dir)) {
 		return false
 	}
-	for _, p := range parts[:len(parts)-1] {
-		if p == "src" {
-			return false
-		}
+	if v, ok := vectorDirs.Load(dir); ok {
+		return v.(bool)
 	}
-	return true
+	v := testVectorContent(dir)
+	vectorDirs.Store(dir, v)
+	return v
+}
+
+var vectorDirs sync.Map
+
+// files looked at in one folder; pyca's vectors has 2,575
+const maxVectorFiles = 5000
+
+var vectorTool = regexp.MustCompile(`^(gen|generate|generator|generators|regen|verify|convert|sync)([-_.]|$)`)
+
+var testDataExts = map[string]bool{".json": true, ".gz": true, ".txt": true, ".rsp": true, ".req": true, ".fax": true,
+	".sam": true, ".pem": true, ".der": true, ".crt": true, ".cer": true, ".key": true, ".bin": true, ".hex": true,
+	".csv": true, ".dat": true, ".yaml": true, ".yml": true, ".ssz": true, ".snappy": true, ".cbor": true, ".tv": true}
+
+func testVectorContent(dir string) bool {
+	if vectorTool.MatchString(strings.ToLower(filepath.Base(dir))) {
+		return true
+	}
+	var code, data, seen int
+	tool := false
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || p == dir {
+			return nil
+		}
+		name := strings.ToLower(d.Name())
+		ext := filepath.Ext(name)
+		if d.IsDir() {
+			tool = vectorTool.MatchString(name)
+		} else if CodeFile(name) {
+			code++
+			tool = vectorTool.MatchString(strings.TrimSuffix(name, ext))
+		} else if testDataExts[ext] {
+			data++
+		}
+		if seen++; tool || seen >= maxVectorFiles {
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return tool || code == 0 || data >= code
 }
 
 // BundledCryptoDirs in Options.IgnoreDirs skips a folder that holds a copy of a known crypto library:
