@@ -71,6 +71,8 @@ match:
     - "wolfssl/"
   patterns:
     - '\b(WC_ML_KEM_512|WC_ML_KEM_768|WOLFSSL_ML_KEM_512|WOLFSSL_ML_KEM_768|WOLFSSL_P256_ML_KEM_768|WOLFSSL_X25519_ML_KEM_768)\b'
+    # newer group names (5.9.4 and 5.9.6 use these)
+    - '\b(WOLFSSL_SECP256R1MLKEM768|WOLFSSL_X25519MLKEM768|WOLFSSL_SECP256R1MLKEM512|WOLFSSL_SECP384R1MLKEM768|WOLFSSL_X25519MLKEM512|WOLFSSL_X448MLKEM768)\b'
     - '\bwc_dilithium_set_level\s*\([^,]+,\s*[23]\s*\)'
 finding:
   algorithm: ML-KEM-768/ML-DSA-65
@@ -87,7 +89,7 @@ match:
   requires_import:
     - "wolfssl/"
   patterns:
-    - '\b(WC_ML_KEM_1024|WOLFSSL_ML_KEM_1024|WOLFSSL_P384_ML_KEM_1024)\b'
+    - '\b(WC_ML_KEM_1024|WOLFSSL_ML_KEM_1024|WOLFSSL_P384_ML_KEM_1024|WOLFSSL_SECP384R1MLKEM1024|WOLFSSL_SECP521R1MLKEM1024|WOLFSSL_MLKEM1024X448)\b'
     - '\bwc_dilithium_set_level\s*\([^,]+,\s*5\s*\)'
 finding:
   algorithm: ML-KEM-1024/ML-DSA-87
@@ -111,7 +113,7 @@ finding:
   level: medium
   confidence: high
   cnsa2: "Pre-standard Kyber/Dilithium: the drafts before FIPS 203/204, not interoperable with ML-KEM/ML-DSA and not a CNSA 2.0 algorithm."
-  fix: "Use the ML-KEM groups (WOLFSSL_ML_KEM_1024, WOLFSSL_P384_ML_KEM_1024) of wolfSSL 5.7.4+."
+  fix: "Use the ML-KEM groups of wolfSSL 5.7.4+: WOLFSSL_ML_KEM_1024, or the hybrid WOLFSSL_SECP384R1MLKEM1024 (WOLFSSL_P384_ML_KEM_1024 in older releases)."
 ---
 id: c-wolfssl-rsa-floor
 language: c

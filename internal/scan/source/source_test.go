@@ -899,6 +899,7 @@ var ruleCases = []ruleCase{
 	{"c tls12 cap", "a.c", "c", "#include <openssl/ssl.h>\nSSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION);\n", []string{"c-openssl-tls12-cap"}, model.LevelCritical},
 	{"c slh-dsa", "a.c", "c", "#include <openssl/evp.h>\nEVP_PKEY_CTX_new_from_name(NULL, \"SLH-DSA-SHA2-256s\", NULL);\n", []string{"c-openssl-slh-dsa"}, model.LevelMedium},
 	{"c liboqs kyber", "a.c", "c", "#include <oqs/oqs.h>\nOQS_KEM_new(OQS_KEM_alg_kyber_1024);\n", []string{"c-liboqs-kyber"}, model.LevelMedium},
+	{"c wolfssl 5.9 hybrid groups", "a.c", "c", "#include <wolfssl/ssl.h>\nwolfSSL_UseKeyShare(ssl, WOLFSSL_X25519MLKEM768);\nwolfSSL_UseKeyShare(ssl, WOLFSSL_SECP384R1MLKEM1024);\nwolfSSL_UseKeyShare(ssl, WOLFSSL_MLKEM1024X448);\n", []string{"c-wolfssl-pq-below-cnsa2", "c-wolfssl-pq-cnsa2", "c-wolfssl-pq-cnsa2"}, model.LevelMedium},
 	{"c wolfssl kyber1024", "a.c", "c", "#include <wolfssl/ssl.h>\nwolfSSL_UseKeyShare(ssl, KYBER1024);\n", []string{"c-wolfssl-kyber"}, model.LevelMedium},
 	{"rust oqs kyber", "a.rs", "rust", "use oqs::kem;\nlet k = kem::Kem::new(kem::Algorithm::Kyber1024)?;\n", []string{"rust-oqs-kyber"}, model.LevelMedium},
 	{"php md5", "a.php", "php", "<?php\n$etag = md5($body);\n", []string{"php-weak-hash"}, model.LevelHigh},
