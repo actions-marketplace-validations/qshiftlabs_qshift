@@ -31,6 +31,7 @@ qshift scan app.tar                # a container image saved with docker save or
   --format text|json|sarif|cbom|markdown # stdout format
   --json out.json --sarif out.sarif --cbom cbom.json
   --markdown summary.md --link-base URL # short summary for CI, file places linked to URL + path
+  --codequality gl-code-quality-report.json # GitLab Code Quality report: findings in merge requests (see GitLab CI)
   --cbom-version 1.6|1.7           # CycloneDX version of the CBOM (default 1.6); 1.7 adds algorithmFamily and ellipticCurve
   --cbom-findings-only             # CBOM: list only the findings, not the cryptography that is fine to keep (see below)
   --inventory                      # JSON: also list the cryptography that is fine to keep, without code lines (for the upload)
@@ -192,6 +193,17 @@ jobs:
 ```
 
 GitHub runs it as a job of its own on a GitHub-hosted machine: only its steps run there, it installs the qshift release of the same tag, scans the commit and uploads the result with GitHub's signed token for that job. The website checks the token (issuer, audience, expiry, GitHub's signature), that it names this workflow called by a release tag, a GitHub-hosted machine and a push, manual or scheduled run on a branch, and that it was not used before. Repository, commit and branch then come from the token. Your code never leaves GitHub. The grade is the same either way; the badge, the verify page and the signed statement say `verified` or `self-reported`. Inputs: `profile`, `snippets` (default `false`), `site`.
+
+## GitLab CI
+
+Add to `.gitlab-ci.yml`:
+
+```yaml
+include:
+  - remote: https://raw.githubusercontent.com/qshiftlabs/qshift/v0.2.63/ci/gitlab/qshift.gitlab-ci.yml
+```
+
+The `qshift` job runs in merge requests and on the default branch. Its findings show in the merge request's Code Quality report, on every GitLab plan; new findings are told from old ones by `--codequality`'s fingerprints, which do not move with line numbers. The HTML, JSON, SARIF, CBOM and Markdown reports are kept as job artifacts. Change the job with variables: `QSHIFT_FAIL_ON` (critical, high or medium), `QSHIFT_PATH`, `QSHIFT_PROFILE`, `QSHIFT_VERSION`, `QSHIFT_ARGS`. Outside the template, `qshift scan --codequality FILE` writes the same report.
 
 ## Signed statements
 

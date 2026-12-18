@@ -21,6 +21,8 @@ fi
 #the action installs the release named in action/VERSION when it is used by a branch or commit
 actionVersion="$(tr -d ' \r\n' < action/VERSION)"
 [ "$actionVersion" = "$version" ] || { echo "action/VERSION says $actionVersion, not $version"; exit 1; }
+#the GitLab template installs the release it names
+grep -q "QSHIFT_VERSION: $version\$" ci/gitlab/qshift.gitlab-ci.yml || { echo "ci/gitlab/qshift.gitlab-ci.yml does not name $version"; exit 1; }
 
 #the same Go release on every machine, so the same commit gives byte-identical files
 toolchain="$(awk '$1 == "toolchain" {print $2}' go.mod)"
