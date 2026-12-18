@@ -151,6 +151,43 @@ func TestBundledCrypto(t *testing.T) {
 	}
 }
 
+func TestTestVectorDirs(t *testing.T) {
+	root := t.TempDir()
+	//layouts of tracked repos: pyca, viem, BoringSSL test data; Elasticsearch, Qdrant, Meilisearch, .NET code
+	for _, f := range []string{"vectors/cryptography_vectors/x509/a.pem", "vectors/gen.ts", "third/wycheproof_testvectors/ecdh.json",
+		"server/src/main/java/org/es/search/vectors/Knn.java", "server/src/main/java/org/es/action/termvectors/Tv.java",
+		"lib/segment/src/vector_storage/chunked_vectors/mod.rs", "crates/milli/src/update/new/extract/vectors/mod.rs",
+		"src/libraries/System.Numerics.Vectors/src/Vector.cs", "app.go"} {
+		write(t, filepath.Join(root, filepath.FromSlash(f)))
+	}
+	var mu sync.Mutex
+	var ignored []string
+	files, err := List(root, Options{IgnoreDirs: []string{TestVectorDirs}, OnIgnoredDir: func(rel string) {
+		mu.Lock()
+		ignored = append(ignored, rel)
+		mu.Unlock()
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range files {
+		got = append(got, f.Rel)
+	}
+	sort.Strings(ignored)
+	want := "app.go crates/milli/src/update/new/extract/vectors/mod.rs lib/segment/src/vector_storage/chunked_vectors/mod.rs " +
+		"server/src/main/java/org/es/action/termvectors/Tv.java server/src/main/java/org/es/search/vectors/Knn.java src/libraries/System.Numerics.Vectors/src/Vector.cs"
+	if strings.Join(got, " ") != want || strings.Join(ignored, " ") != "third/wycheproof_testvectors vectors" {
+		t.Errorf("files %v, ignored %v", got, ignored)
+	}
+	for rel, want := range map[string]bool{"vectors": true, "Vectors": true, "test/vectors": true, "zebra-chain/tests/vectors": true,
+		"src/vectors": false, "a/src/b/termvectors": false, "SRC/x/vectors": false, "vectorstore": false, "vectors/x": false, "srcs/vectors": true} {
+		if got := TestVectorDir(rel); got != want {
+			t.Errorf("TestVectorDir(%s) = %v, want %v", rel, got, want)
+		}
+	}
+}
+
 func TestVersionedDirs(t *testing.T) {
 	l := &lister{ignore: map[string]bool{}, versioned: true}
 	for _, d := range []string{"curl-8.23.0", "boost_1_92_0", "openssl-3.5.1", "zlib-1.3.1", "protobuf-v25.1", "lz4-1.9.4-rc1"} {

@@ -146,7 +146,7 @@ func TestParseChecks(t *testing.T) {
 }
 
 func TestIgnoreEntries(t *testing.T) {
-	c, err := Parse([]byte("ignore:\n  - docs\n  - \"!docs/keep.py\"\n  - build/\n  - vendor\n  - nowhere\n"))
+	c, err := Parse([]byte("ignore:\n  - docs\n  - \"!docs/keep.py\"\n  - build/\n  - vendor\n  - nowhere\n  - vectors/\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

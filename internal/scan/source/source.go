@@ -374,8 +374,8 @@ var TestDirs = []string{"test*", "__tests__", "fixtures", "__fixtures__", "regre
 	"sample-keys", "sample_keys", "example-keys", "example_keys",
 	//Perl and OpenResty Test::Nginx tests
 	"t",
-	//known-answer test data of crypto libraries: vectors, cryptography_vectors, test_vectors
-	"vectors", "*vectors",
+	//known-answer test data of crypto libraries outside src: vectors, cryptography_vectors, wycheproof_testvectors
+	walk.TestVectorDirs,
 	//fuzz targets and their seed inputs: fuzz, oss-fuzz, fuzz_targets, corpus
 	"fuzz", "fuzzing", "fuzzer", "fuzzers", "*-fuzz", "*_fuzz", "fuzz_targets", "fuzz-targets", "corpus", "corpora", "*_corpus", "*-corpus"}
 
@@ -399,7 +399,10 @@ const TestReason = "test or example code: shown, not graded"
 // one of TestDirs, or a test file by its name.
 func IsTestPath(rel string) bool {
 	parts := strings.Split(rel, "/")
-	for _, d := range parts[:len(parts)-1] {
+	for i, d := range parts[:len(parts)-1] {
+		if walk.TestVectorDir(strings.Join(parts[:i+1], "/")) {
+			return true
+		}
 		d = strings.ToLower(d)
 		for _, t := range TestDirs {
 			if t == d || strings.HasPrefix(t, "*") && strings.HasSuffix(d, t[1:]) || strings.HasSuffix(t, "*") && strings.HasPrefix(d, t[:len(t)-1]) {

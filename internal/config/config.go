@@ -18,6 +18,7 @@ import (
 	"github.com/qshiftlabs/qshift/internal/model"
 	"github.com/qshiftlabs/qshift/internal/scan/source"
 	"github.com/qshiftlabs/qshift/internal/until"
+	"github.com/qshiftlabs/qshift/internal/walk"
 )
 
 // Names are the file names looked up in the scanned folder, in order.
@@ -288,7 +289,8 @@ func (c *Config) Apply(fs []model.Finding) ([]model.Finding, []string) {
 	}
 	for i, p := range c.ignore {
 		//folders skipped by default never reach the config, so an entry naming one is not stale
-		if p.used.Load() == 0 && !defaults[strings.ToLower(strings.TrimLeft(p.pattern, "/"))] {
+		dir := strings.ToLower(strings.Trim(p.pattern, "/"))
+		if p.used.Load() == 0 && !defaults[dir] && !walk.TestVectorDir(dir) {
 			warn = append(warn, fmt.Sprintf("%s: ignore %d (%s) matched no path", name, i+1, p.raw))
 		}
 	}

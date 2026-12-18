@@ -59,6 +59,8 @@ func TestIsTestPath(t *testing.T) {
 		"src/testing/x.go": true, "a/b_test.go": true, "src/com/example/App.java": false, "src/contest/x.go": false,
 		"pkg/attestation/x.go": false, "lib/rsa.js": false,
 		"vectors/cryptography_vectors/x509/a.pem": true, "wycheproof/testvectors_v1/x.json": true, "src/vectorstore/db.go": false,
+		"third_party/wycheproof_testvectors/ecdh.json": true, "server/src/main/java/org/es/search/vectors/Knn.java": false,
+		"server/src/main/java/org/es/action/termvectors/Tv.java": false, "src/libraries/System.Numerics.Vectors/src/Vector.cs": false,
 		"fuzz/fuzz_targets/x.rs": true, "rust/protocol/fuzz/corpus/seed": true, "oss-fuzz/build.sh": true, "src/fuzzy/match.go": false,
 		"spec/support/fake_s3.rb": true, "spec/helpers.lua": true, "specs/api.ts": true, "t/cert/test.key": true, "t/lib/server.lua": true,
 		"spec/config.go": false, "pkg/spec/encryption.go": false, "spec/Rsa.java": false, "lib/inspect.rb": false, "contrib/t.go": false,

@@ -18,7 +18,8 @@ import (
 type Options struct {
 	// IgnoreDirs are folder names skipped anywhere below the root, matched case-insensitively; "*.tests" matches by suffix, "test*" by prefix,
 	// VersionedDirs matches folders named after a release (curl-8.23.0, boost_1_92_0), which hold a bundled copy,
-	// and BundledCryptoDirs a copy of a known crypto library under its plain name (bitcoin src/secp256k1)
+	// BundledCryptoDirs a copy of a known crypto library under its plain name (bitcoin src/secp256k1)
+	// and TestVectorDirs folders of test vectors outside src (pyca vectors, wycheproof_testvectors)
 	IgnoreDirs []string
 	// Exclude skips files and folders by their slash path relative to the root. It may be called
 	// from several goroutines at once.
@@ -55,6 +56,8 @@ func List(root string, o Options) ([]File, error) {
 			l.versioned = true
 		} else if d == BundledCryptoDirs {
 			l.bundled = true
+		} else if d == TestVectorDirs {
+			l.vectors = true
 		} else if strings.HasPrefix(d, "*") {
 			l.suffixes = append(l.suffixes, strings.ToLower(d[1:]))
 		} else if strings.HasSuffix(d, "*") {
@@ -89,6 +92,7 @@ type lister struct {
 	prefixes  []string
 	versioned bool
 	bundled   bool
+	vectors   bool
 	sem       chan struct{}
 	wg        sync.WaitGroup
 	mu        sync.Mutex
@@ -120,7 +124,7 @@ func (l *lister) Entries(p, prefix string, entries []fs.DirEntry) {
 			if l.o.Exclude != nil && l.o.Exclude(rel, true) {
 				continue
 			}
-			if l.ignored(d.Name()) || l.bundled && BundledCopy(full, d.Name()) {
+			if l.ignored(d.Name()) || l.vectors && TestVectorDir(rel) || l.bundled && BundledCopy(full, d.Name()) {
 				if l.o.OnIgnoredDir != nil {
 					l.o.OnIgnoredDir(rel)
 				}
@@ -251,6 +255,26 @@ func (l *lister) ignored(name string) bool {
 
 // VersionedDirs in Options.IgnoreDirs skips folders named NAME-1.2.3 or NAME_1_2_3
 const VersionedDirs = "<name>-<version>"
+
+// TestVectorDirs in Options.IgnoreDirs skips folders of known-answer test data (TestVectorDir)
+const TestVectorDirs = "<test vectors>"
+
+// TestVectorDir reports whether the folder with slash path rel below the root holds test vectors: its name
+// is vectors or ends in vectors (cryptography_vectors, wycheproof_testvectors) and no folder above it is
+// named src, since below src such names are code (Elasticsearch search/vectors, Qdrant chunked_vectors,
+// .NET System.Numerics.Vectors)
+func TestVectorDir(rel string) bool {
+	parts := strings.Split(strings.ToLower(rel), "/")
+	if !strings.HasSuffix(parts[len(parts)-1], "vectors") {
+		return false
+	}
+	for _, p := range parts[:len(parts)-1] {
+		if p == "src" {
+			return false
+		}
+	}
+	return true
+}
 
 // BundledCryptoDirs in Options.IgnoreDirs skips a folder that holds a copy of a known crypto library:
 // its name is one of bundledCrypto and it has that library's own files
