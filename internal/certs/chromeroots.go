@@ -1,11 +1,11 @@
 package certs
 
 // Code generated from Chrome's root store file net/data/ssl/chrome_root_store/root_store.textproto
-// (chromium.googlesource.com/chromium/src, version_major 45, read 2026-12-13). DO NOT EDIT by hand:
+// (chromium.googlesource.com/chromium/src, version_major 46, read 2026-12-18). DO NOT EDIT by hand:
 // regenerate from the file when ChromeRootStoreVersion changes.
 
 // ChromeRootStoreVersion is the version_major of the root store file the table below comes from
-const ChromeRootStoreVersion = 45
+const ChromeRootStoreVersion = 46
 
 type chromeRootLimit struct {
 	//sctNotAfter is the sct_not_after_sec constraint, 0 when Chrome trusts the anchor without a date limit

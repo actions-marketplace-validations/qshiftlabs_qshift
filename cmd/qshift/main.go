@@ -23,6 +23,7 @@ import (
 	"github.com/qshiftlabs/qshift/internal/image"
 	"github.com/qshiftlabs/qshift/internal/model"
 	"github.com/qshiftlabs/qshift/internal/report/cbom"
+	"github.com/qshiftlabs/qshift/internal/report/codequality"
 	"github.com/qshiftlabs/qshift/internal/report/htmlreport"
 	"github.com/qshiftlabs/qshift/internal/report/jsonout"
 	"github.com/qshiftlabs/qshift/internal/report/markdown"
@@ -329,6 +330,9 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	res := &model.ScanResult{Tool: "qshift", Version: version, Root: abs, StartedAt: time.Now().UTC(), RulesLoaded: len(set.All())}
 	if img != nil {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("container image: %d layers; system folders (/usr, /lib, /bin, /var) are judged by the installed package list, not file by file", img.Layers))
+		if img.Settings > 0 {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("container image: environment, entrypoint and command of the image config (%d lines) are checked as %s", img.Settings, image.ConfigFile))
+		}
 		if img.RPM {
 			res.Warnings = append(res.Warnings, "container image: the rpm package database is not read, so OpenSSL and OpenSSH of this image were not checked")
 		}
@@ -436,7 +440,7 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	}
 	if *tests {
 		for i := range findings {
-			if f := &findings[i]; !f.Suppressed && f.Location.Path != "" && source.IsTestPath(f.Location.Path) {
+			if f := &findings[i]; !f.Suppressed && f.Location.Path != "" && source.IsTestPathIn(root, f.Location.Path) {
 				f.Suppressed, f.SuppressReason = true, source.TestReason
 			}
 		}
@@ -508,7 +512,11 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 		noGrade(res)
 	}
 
-	code := emit(res, set, rf.opts(threshold, *linkBase), stdout, stderr)
+	o := rf.opts(threshold, *linkBase)
+	if img == nil {
+		o.cqPrefix = pathBelowWorkdir(root)
+	}
+	code := emit(res, set, o, stdout, stderr)
 	if code == exitOK && *failOnPartial && res.Coverage.Partial {
 		fmt.Fprintln(stderr, "partial scan: "+strings.Join(res.Coverage.Lines()[1:], "; "))
 		return exitFindings
@@ -551,11 +559,33 @@ func sortedCounts(m map[string]int) []model.CoverageCount {
 	return out
 }
 
+// pathBelowWorkdir is the scanned folder as a slash path ending in / when it lies below the working
+// directory (a CI job scanning a subfolder of the repository), else empty
+func pathBelowWorkdir(root string) string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(wd); err == nil {
+		wd = real
+	}
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return ""
+	}
+	rel, err := filepath.Rel(wd, abs)
+	if err != nil || rel == "." || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	return filepath.ToSlash(rel) + "/"
+}
+
 type outputOpts struct {
 	format, jsonPath, sarifPath string
 	cbomPath, cbomVersion       string
 	htmlPath, title             string
 	mdPath, linkBase            string
+	cqPath, cqPrefix            string
 	threshold                   model.Level
 }
 
@@ -592,6 +622,9 @@ func emit(res *model.ScanResult, set *rules.Set, o outputOpts, stdout, stderr io
 	}
 	if err == nil && o.cbomPath != "" {
 		err = writeFile(o.cbomPath, func(w io.Writer) error { return cbom.Write(w, res, o.cbomVersion) })
+	}
+	if err == nil && o.cqPath != "" {
+		err = writeFile(o.cqPath, func(w io.Writer) error { return codequality.Write(w, res, o.cqPrefix) })
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)

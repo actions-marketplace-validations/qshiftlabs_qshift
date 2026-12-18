@@ -58,7 +58,7 @@ func TestIsTestPath(t *testing.T) {
 		"test-d/api.ts": true, "helper/testhelpers/pki.go": true, "regress/misc/x.c": true, "acme/examples/a.py": true,
 		"src/testing/x.go": true, "a/b_test.go": true, "src/com/example/App.java": false, "src/contest/x.go": false,
 		"pkg/attestation/x.go": false, "lib/rsa.js": false,
-		"vectors/cryptography_vectors/x509/a.pem": true, "wycheproof/testvectors_v1/x.json": true, "src/vectorstore/db.go": false,
+		"wycheproof/testvectors_v1/x.json": true, "src/vectorstore/db.go": false,
 		"fuzz/fuzz_targets/x.rs": true, "rust/protocol/fuzz/corpus/seed": true, "oss-fuzz/build.sh": true, "src/fuzzy/match.go": false,
 		"spec/support/fake_s3.rb": true, "spec/helpers.lua": true, "specs/api.ts": true, "t/cert/test.key": true, "t/lib/server.lua": true,
 		"spec/config.go": false, "pkg/spec/encryption.go": false, "spec/Rsa.java": false, "lib/inspect.rb": false, "contrib/t.go": false,
@@ -67,6 +67,29 @@ func TestIsTestPath(t *testing.T) {
 	} {
 		if got := IsTestPath(p); got != want {
 			t.Errorf("%s: %v, want %v", p, got, want)
+		}
+	}
+}
+
+func TestIsTestPathIn(t *testing.T) {
+	root := t.TempDir()
+	for _, f := range []string{"vectors/cryptography_vectors/x509/a.pem", "vectors/cryptography_vectors/x509/b.der", "vectors/setup.py",
+		"third_party/wycheproof_testvectors/ecdh.json", "tools/vectors/generate.py", "tools/vectors/rsa.py",
+		"server/src/main/java/org/es/search/vectors/Knn.java", "lib/vectors/store.go", "lib/vectors/store_test.go"} {
+		p := filepath.Join(root, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for rel, want := range map[string]bool{"vectors/cryptography_vectors/x509/a.pem": true, "vectors/setup.py": true,
+		"third_party/wycheproof_testvectors/ecdh.json": true, "tools/vectors/rsa.py": true,
+		"server/src/main/java/org/es/search/vectors/Knn.java": false, "lib/vectors/store.go": false, "lib/vectors/store_test.go": true,
+		"test/x.go": true, "main.go": false} {
+		if got := IsTestPathIn(root, rel); got != want {
+			t.Errorf("%s: %v, want %v", rel, got, want)
 		}
 	}
 }

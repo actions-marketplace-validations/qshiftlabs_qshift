@@ -12,6 +12,7 @@ import (
 type reportFlags struct {
 	format, jsonPath, sarifPath, cbomPath, cbomVersion *string
 	htmlPath, title, mdPath, failOn, profile           *string
+	cqPath                                             *string
 }
 
 func addReportFlags(fs *flag.FlagSet) *reportFlags {
@@ -24,6 +25,7 @@ func addReportFlags(fs *flag.FlagSet) *reportFlags {
 		htmlPath:    fs.String("html", "", "also write a self-contained HTML report to this file"),
 		title:       fs.String("title", "", "name shown on the HTML report (default: the folder or the servers)"),
 		mdPath:      fs.String("markdown", "", "also write a short Markdown summary to this file"),
+		cqPath:      fs.String("codequality", "", "also write a GitLab Code Quality report to this file (findings in merge requests)"),
 		failOn:      fs.String("fail-on", "", "exit 1 when a finding at this level or worse exists: critical, high or medium"),
 		profile:     fs.String("profile", grade.ProfileCNSA2, "grading profile: cnsa2 (NSA CNSA 2.0), nist (NIST IR 8547) eu (ECCG Agreed Cryptographic Mechanisms 3.0) or sa (Saudi NCA NCS-2:2026)"),
 	}
@@ -52,7 +54,7 @@ func (f *reportFlags) check() (string, model.Level, error) {
 
 func (f *reportFlags) opts(threshold model.Level, linkBase string) outputOpts {
 	return outputOpts{format: *f.format, jsonPath: *f.jsonPath, sarifPath: *f.sarifPath, cbomPath: *f.cbomPath, cbomVersion: *f.cbomVersion,
-		htmlPath: *f.htmlPath, title: *f.title, mdPath: *f.mdPath, linkBase: linkBase, threshold: threshold}
+		htmlPath: *f.htmlPath, title: *f.title, mdPath: *f.mdPath, cqPath: *f.cqPath, linkBase: linkBase, threshold: threshold}
 }
 
 // parseFailOn reads a --fail-on level; empty means no level

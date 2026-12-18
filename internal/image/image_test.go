@@ -95,7 +95,7 @@ func check(t *testing.T, dir string) {
 
 func TestDockerSave(t *testing.T) {
 	m, _ := json.Marshal([]map[string]any{{"Config": "c.json", "RepoTags": []string{"demo:1"}, "Layers": []string{"l1/layer.tar", "l2/layer.tar"}}})
-	outer := tarOf(t, []tfile{{name: "manifest.json", body: string(m)}, {name: "c.json", body: "{}"},
+	outer := tarOf(t, []tfile{{name: "manifest.json", body: string(m)}, {name: "c.json", body: `{"config":{"Env":["PATH=/usr/bin","GODEBUG=tlsmlkem=0"],"Entrypoint":["/app/server"],"Cmd":["--port","8443"]}}`},
 		{name: "l1/layer.tar", body: string(tarOf(t, layer1))}, {name: "l2/layer.tar", body: string(gz(tarOf(t, layer2)))}})
 	for _, zip := range []bool{false, true} {
 		tmp := t.TempDir()
@@ -118,6 +118,17 @@ func TestDockerSave(t *testing.T) {
 			t.Errorf("info %+v", info)
 		}
 		check(t, dest)
+		settings(t, dest, info)
+	}
+}
+
+const settingsText = "PATH=/usr/bin\nGODEBUG=tlsmlkem=0\n/app/server\n--port 8443\n"
+
+func settings(t *testing.T, dir string, info *Info) {
+	t.Helper()
+	got, err := os.ReadFile(filepath.Join(dir, ConfigFile))
+	if err != nil || string(got) != settingsText || info.Settings != 4 {
+		t.Errorf("image settings %q %v %d", got, err, info.Settings)
 	}
 }
 
@@ -130,7 +141,8 @@ func TestOCIArchive(t *testing.T) {
 		return "sha256:" + d
 	}
 	l1, l2 := put(gz(tarOf(t, layer1))), put(tarOf(t, layer2))
-	man, _ := json.Marshal(map[string]any{"layers": []map[string]string{{"mediaType": "application/vnd.oci.image.layer.v1.tar+gzip", "digest": l1},
+	cd := put([]byte(`{"config":{"Env":["PATH=/usr/bin","GODEBUG=tlsmlkem=0"],"Entrypoint":["/app/server"],"Cmd":["--port","8443"]}}`))
+	man, _ := json.Marshal(map[string]any{"config": map[string]string{"mediaType": "application/vnd.oci.image.config.v1+json", "digest": cd}, "layers": []map[string]string{{"mediaType": "application/vnd.oci.image.layer.v1.tar+gzip", "digest": l1},
 		{"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": l2}}})
 	md := put(man)
 	idx, _ := json.Marshal(map[string]any{"manifests": []map[string]any{
@@ -152,6 +164,7 @@ func TestOCIArchive(t *testing.T) {
 		t.Errorf("info %+v", info)
 	}
 	check(t, dest)
+	settings(t, dest, info)
 }
 
 func TestNotAnImage(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -148,6 +149,54 @@ func TestBundledCrypto(t *testing.T) {
 	//a folder named like a library without its files (go-ethereum crypto/secp256k1, include/openssl) stays
 	if strings.Join(got, " ") != "crypto/secp256k1/wrapper.go include/openssl/ssl.h src/main.c" || strings.Join(ignored, " ") != "deps/openssl deps/secp256k1-zkp src/secp256k1" {
 		t.Errorf("files %v, ignored %v", got, ignored)
+	}
+}
+
+func TestTestVectorDirs(t *testing.T) {
+	old := CodeFile
+	CodeFile = func(name string) bool {
+		return regexp.MustCompile(`\.(java|rs|cs|ts|go|py|c)$`).MatchString(name)
+	}
+	defer func() { CodeFile = old }()
+	root := t.TempDir()
+	//test data and its tools, from tracked repos: pyca vectors and custom-vectors, viem, Lotus, Oasis, Qtum blst
+	skipped := []string{"vectors/cryptography_vectors/x509/a.pem", "vectors/cryptography_vectors/x509/b.pem", "vectors/setup.py",
+		"docs/custom-vectors/arc4/generate_arc4.py", "docs/custom-vectors/arc4/verify_arc4.go", "docs/custom-vectors/arc4.rst",
+		"js/vectors/generate.ts", "js/vectors/utils.ts", "js/vectors/src/abi.ts", "js/vectors/src/abi.json.gz",
+		"chain/vectors/gen/main.go", "chain/vectors/vector_types.go", "chain/vectors/vectors_test.go",
+		"go/staking/gen_vectors/main.go", "src/blst/bindings/vectors/hash_to_curve/a.json", "src/zebra/src/vectors/block.rs", "src/zebra/src/vectors/block.bin",
+		"empty/vectors/README.md"}
+	//code named like test data: Elasticsearch, OpenSearch, Qdrant, Meilisearch, .NET, a Go package without src
+	scanned := []string{"server/src/main/java/org/es/search/vectors/Knn.java", "server/src/main/java/org/es/search/vectors/KnnQuery.java",
+		"server/src/main/java/org/es/action/termvectors/Tv.java", "lib/segment/src/vector_storage/chunked_vectors/mod.rs",
+		"lib/segment/src/vector_storage/chunked_vectors/general.rs", "crates/milli/src/update/new/extract/vectors/mod.rs",
+		"src/libraries/System.Numerics.Vectors/src/Vector.cs", "src/libraries/System.Numerics.Vectors/System.Numerics.Vectors.csproj",
+		"pkg/vectors/store.go", "pkg/vectors/store_test.go", "pkg/vectors/schema.json", "app.go"}
+	for _, f := range append(append([]string{}, skipped...), scanned...) {
+		write(t, filepath.Join(root, filepath.FromSlash(f)))
+	}
+	var mu sync.Mutex
+	var ignored []string
+	files, err := List(root, Options{IgnoreDirs: []string{TestVectorDirs}, OnIgnoredDir: func(rel string) {
+		mu.Lock()
+		ignored = append(ignored, rel)
+		mu.Unlock()
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range files {
+		got = append(got, f.Rel)
+	}
+	sort.Strings(scanned)
+	sort.Strings(ignored)
+	want := "chain/vectors docs/custom-vectors empty/vectors go/staking/gen_vectors js/vectors src/blst/bindings/vectors src/zebra/src/vectors vectors"
+	if strings.Join(got, " ") != strings.Join(scanned, " ") || strings.Join(ignored, " ") != want {
+		t.Errorf("files %v\nignored %v", got, ignored)
+	}
+	if TestVectorDir(filepath.Join(root, "app.go")) || TestVectorDir(filepath.Join(root, "missing", "vectors")) != true {
+		t.Error("a name not like vectors is never test data; a missing vectors folder has no code")
 	}
 }
 

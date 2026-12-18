@@ -125,14 +125,6 @@ func SecuritySeverity(l model.Level) string {
 	}
 }
 
-// effective is the level a finding is reported at: a finding nobody can fix yet is only a note.
-func effective(f model.Finding) model.Level {
-	if f.Waits() {
-		return model.LevelInfo
-	}
-	return f.Level
-}
-
 // fileURI turns a relative path into a URI reference: each segment percent-encoded, slashes kept.
 // Endpoint locations (tls://h:443) are URIs already and do not come through here.
 func fileURI(p string) string {
@@ -155,8 +147,8 @@ func Write(w io.Writer, res *model.ScanResult, set *rules.Set) error {
 		if f.Level == model.LevelOK {
 			continue
 		}
-		if l, ok := used[f.RuleID]; !ok || effective(f).Rank() > l.Rank() {
-			used[f.RuleID] = effective(f)
+		if l, ok := used[f.RuleID]; !ok || f.ReportLevel().Rank() > l.Rank() {
+			used[f.RuleID] = f.ReportLevel()
 		}
 		if _, ok := first[f.RuleID]; !ok {
 			first[f.RuleID] = f
@@ -221,7 +213,7 @@ func Write(w io.Writer, res *model.ScanResult, set *rules.Set) error {
 		r := result{
 			RuleID:    f.RuleID,
 			RuleIndex: index[f.RuleID],
-			Level:     Level(effective(f)),
+			Level:     Level(f.ReportLevel()),
 			Message:   message{text},
 			Locations: []location{{PhysicalLocation: loc}},
 		}

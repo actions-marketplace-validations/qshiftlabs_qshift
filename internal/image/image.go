@@ -34,7 +34,13 @@ type Info struct {
 	NotWritten int
 	// RPM is set when the image has an rpm database, which is not read
 	RPM bool
+	// Settings counts the environment, entrypoint and command lines of the image config written to ConfigFile
+	Settings int
 }
+
+// ConfigFile is written at the top of the unpacked image with the image config's environment (one
+// NAME=value line each), entrypoint and command, so the scans that read .env files see them
+const ConfigFile = "[image config].env"
 
 // IsArchive reports whether the file is a saved container image: a tar (or gzipped tar) with a
 // manifest.json or an OCI index.json at its top
@@ -101,7 +107,7 @@ func Unpack(archive, dest string) (*Info, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", archive, err)
 	}
-	layers, tags, err := layerList(f, idx)
+	layers, tags, config, err := layerList(f, idx)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", archive, err)
 	}
@@ -114,6 +120,11 @@ func Unpack(archive, dest string) (*Info, error) {
 		}
 		if err := u.layer(io.NewSectionReader(f, e.off, e.size)); err != nil {
 			return nil, fmt.Errorf("%s: layer %s: %w", archive, l, err)
+		}
+	}
+	if config != "" {
+		if err := writeSettings(f, idx, config, dest, info); err != nil {
+			return nil, fmt.Errorf("%s: %w", archive, err)
 		}
 	}
 	return info, nil
@@ -170,24 +181,60 @@ func readJSON(f *os.File, idx map[string]entry, name string, v any) error {
 	return json.NewDecoder(io.NewSectionReader(f, e.off, e.size)).Decode(v)
 }
 
-// layerList reads the layer order from manifest.json (docker save) or index.json (OCI)
-func layerList(f *os.File, idx map[string]entry) ([]string, []string, error) {
+// writeSettings writes the environment, entrypoint and command of the image config to ConfigFile;
+// an image whose own files already have that name keeps it
+func writeSettings(f *os.File, idx map[string]entry, config, dest string, info *Info) error {
+	var c struct {
+		Config struct {
+			Env, Entrypoint, Cmd []string
+		} `json:"config"`
+	}
+	if _, ok := idx[config]; !ok {
+		return nil
+	}
+	if err := readJSON(f, idx, config, &c); err != nil {
+		return err
+	}
+	var lines []string
+	for _, e := range c.Config.Env {
+		lines = append(lines, strings.ReplaceAll(e, "\n", " "))
+	}
+	for _, cmd := range [][]string{c.Config.Entrypoint, c.Config.Cmd} {
+		if len(cmd) > 0 {
+			lines = append(lines, strings.ReplaceAll(strings.Join(cmd, " "), "\n", " "))
+		}
+	}
+	p := filepath.Join(dest, ConfigFile)
+	if _, err := os.Lstat(p); len(lines) == 0 || err == nil {
+		return nil
+	}
+	info.Settings = len(lines)
+	return os.WriteFile(p, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+}
+
+// layerList reads the layer order and the config file from manifest.json (docker save) or index.json (OCI)
+func layerList(f *os.File, idx map[string]entry) ([]string, []string, string, error) {
 	if _, ok := idx["manifest.json"]; ok {
 		var m []struct {
+			Config   string
 			RepoTags []string
 			Layers   []string
 		}
 		if err := readJSON(f, idx, "manifest.json", &m); err != nil {
-			return nil, nil, err
+			return nil, nil, "", err
 		}
 		if len(m) == 0 {
-			return nil, nil, errors.New("manifest.json lists no image")
+			return nil, nil, "", errors.New("manifest.json lists no image")
 		}
 		var layers []string
 		for _, l := range m[0].Layers {
 			layers = append(layers, path.Clean(l))
 		}
-		return layers, m[0].RepoTags, nil
+		config := ""
+		if m[0].Config != "" {
+			config = path.Clean(m[0].Config)
+		}
+		return layers, m[0].RepoTags, config, nil
 	}
 	type desc struct {
 		MediaType   string            `json:"mediaType"`
@@ -200,10 +247,11 @@ func layerList(f *os.File, idx map[string]entry) ([]string, []string, error) {
 	}
 	var ix struct {
 		Manifests []desc `json:"manifests"`
+		Config    desc   `json:"config"`
 		Layers    []desc `json:"layers"`
 	}
 	if err := readJSON(f, idx, "index.json", &ix); err != nil {
-		return nil, nil, errors.New("not a saved container image: no manifest.json or index.json")
+		return nil, nil, "", errors.New("not a saved container image: no manifest.json or index.json")
 	}
 	var tags []string
 	//an index can point to another index (several platforms); take linux/amd64, else the first
@@ -212,11 +260,15 @@ func layerList(f *os.File, idx map[string]entry) ([]string, []string, error) {
 			var layers []string
 			for _, l := range ix.Layers {
 				if strings.Contains(l.MediaType, "zstd") {
-					return nil, nil, errors.New("zstd compressed layers are not supported: save the image with gzip layers")
+					return nil, nil, "", errors.New("zstd compressed layers are not supported: save the image with gzip layers")
 				}
 				layers = append(layers, blob(l.Digest))
 			}
-			return layers, tags, nil
+			config := ""
+			if ix.Config.Digest != "" {
+				config = blob(ix.Config.Digest)
+			}
+			return layers, tags, config, nil
 		}
 		if len(ix.Manifests) == 0 {
 			break
@@ -232,13 +284,13 @@ func layerList(f *os.File, idx map[string]entry) ([]string, []string, error) {
 			tags = []string{t}
 		}
 		next := ix
-		next.Manifests, next.Layers = nil, nil
+		next.Manifests, next.Config, next.Layers = nil, desc{}, nil
 		if err := readJSON(f, idx, blob(pick.Digest), &next); err != nil {
-			return nil, nil, err
+			return nil, nil, "", err
 		}
 		ix = next
 	}
-	return nil, nil, errors.New("index.json leads to no layers")
+	return nil, nil, "", errors.New("index.json leads to no layers")
 }
 
 func blob(digest string) string {

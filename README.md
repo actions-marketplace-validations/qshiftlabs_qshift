@@ -31,6 +31,7 @@ qshift scan app.tar                # a container image saved with docker save or
   --format text|json|sarif|cbom|markdown # stdout format
   --json out.json --sarif out.sarif --cbom cbom.json
   --markdown summary.md --link-base URL # short summary for CI, file places linked to URL + path
+  --codequality gl-code-quality-report.json # GitLab Code Quality report: findings in merge requests (see GitLab CI)
   --cbom-version 1.6|1.7           # CycloneDX version of the CBOM (default 1.6); 1.7 adds algorithmFamily and ellipticCurve
   --cbom-findings-only             # CBOM: list only the findings, not the cryptography that is fine to keep (see below)
   --inventory                      # JSON: also list the cryptography that is fine to keep, without code lines (for the upload)
@@ -44,7 +45,7 @@ qshift scan app.tar                # a container image saved with docker save or
   --no-gitignore                   # also scan what .gitignore excludes (build output, bundles, caches)
   --staged                         # only the files staged for the next commit (git), for a pre-commit hook
   --tests                          # also scan test and example code (the folders and files below); its findings are shown, marked "test or example code", but not graded
-  --no-default-ignores             # also scan test and fixture folders and files (*_test.go, test_*.py, *.spec.ts, *_spec.lua, Ruby, Lua and JavaScript files in spec/, t/ folders (Perl and OpenResty tests), folders whose name starts with test or ends in tests, -test or _test, regress, examples, samples, test vectors (vectors, cryptography_vectors), fuzz targets and corpora (fuzz, oss-fuzz, fuzz_targets, corpus), bundled release copies such as curl-8.23.0 and bundled crypto library copies such as bitcoin's src/secp256k1, Rust items under #[cfg(test)], ...), vendor, third_party, node_modules
+  --no-default-ignores             # also scan test and fixture folders and files (*_test.go, test_*.py, *.spec.ts, *_spec.lua, Ruby, Lua and JavaScript files in spec/, t/ folders (Perl and OpenResty tests), folders whose name starts with test or ends in tests, -test or _test, regress, examples, samples, test vector folders (vectors, cryptography_vectors; a folder with mostly code and no generator scripts is scanned), fuzz targets and corpora (fuzz, oss-fuzz, fuzz_targets, corpus), bundled release copies such as curl-8.23.0 and bundled crypto library copies such as bitcoin's src/secp256k1, Rust items under #[cfg(test)], ...), vendor, third_party, node_modules
   --no-dependencies                # skip dependency manifests and lock files
   --no-snippets                    # leave the lines of code out of every report and upload
   --config file.yml | --no-config  # default: .qshift.yml or .qshift.yaml in the scanned folder
@@ -137,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: qshiftlabs/qshift@v0.2.62
+      - uses: qshiftlabs/qshift@v0.2.64
         with:
           fail-on: high          # fail on weak crypto; critical also fails on RSA/ECC
 ```
@@ -186,12 +187,23 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.62
+    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.64
     secrets:
       upload-key: ${{ secrets.QSHIFT_KEY }}
 ```
 
 GitHub runs it as a job of its own on a GitHub-hosted machine: only its steps run there, it installs the qshift release of the same tag, scans the commit and uploads the result with GitHub's signed token for that job. The website checks the token (issuer, audience, expiry, GitHub's signature), that it names this workflow called by a release tag, a GitHub-hosted machine and a push, manual or scheduled run on a branch, and that it was not used before. Repository, commit and branch then come from the token. Your code never leaves GitHub. The grade is the same either way; the badge, the verify page and the signed statement say `verified` or `self-reported`. Inputs: `profile`, `snippets` (default `false`), `site`.
+
+## GitLab CI
+
+Add to `.gitlab-ci.yml`:
+
+```yaml
+include:
+  - remote: https://raw.githubusercontent.com/qshiftlabs/qshift/v0.2.64/ci/gitlab/qshift.gitlab-ci.yml
+```
+
+The `qshift` job runs in merge requests and on the default branch. Its findings show in the merge request's Code Quality report, on every GitLab plan; new findings are told from old ones by `--codequality`'s fingerprints, which do not move with line numbers. The HTML, JSON, SARIF, CBOM and Markdown reports are kept as job artifacts. Change the job with variables: `QSHIFT_FAIL_ON` (critical, high or medium), `QSHIFT_PATH`, `QSHIFT_PROFILE`, `QSHIFT_VERSION`, `QSHIFT_ARGS`. Outside the template, `qshift scan --codequality FILE` writes the same report.
 
 ## Signed statements
 
@@ -304,7 +316,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v5
-  - uses: qshiftlabs/qshift@v0.2.62
+  - uses: qshiftlabs/qshift@v0.2.64
     with:
       fix-pr: true
 ```
@@ -406,7 +418,7 @@ Patterns work as in `.gitignore`: a name without `/` matches at any depth, `**` 
 ```yaml
 repos:
   - repo: https://github.com/qshiftlabs/qshift
-    rev: v0.2.62
+    rev: v0.2.64
     hooks:
       - id: qshift
 ```

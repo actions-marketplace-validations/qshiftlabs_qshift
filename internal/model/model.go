@@ -273,6 +273,15 @@ func (f Finding) Waits() bool {
 	return f.WaitingOn != "" && f.Level == LevelCritical
 }
 
+// ReportLevel is the level a finding is reported at in code scanning and merge request reports: a
+// finding nobody can fix yet is only a note.
+func (f Finding) ReportLevel() Level {
+	if f.Waits() {
+		return LevelInfo
+	}
+	return f.Level
+}
+
 // MinClassicKeyBits is the smallest RSA, DSA or DH key that is not weak today.
 const MinClassicKeyBits = 2048
 
