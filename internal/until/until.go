@@ -1,4 +1,4 @@
-// Package until holds the expiry dates of suppressions: a qshift:ignore comment with until=YYYY-MM-DD,
+// Package until holds the expiry dates of suppressions: an ignore comment in the code with an until date,
 // or a suppress entry in .qshift.yml with until. After that day the finding counts again.
 package until
 

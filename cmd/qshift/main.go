@@ -329,6 +329,9 @@ func cmdScan(args []string, stdout, stderr io.Writer) int {
 	res := &model.ScanResult{Tool: "qshift", Version: version, Root: abs, StartedAt: time.Now().UTC(), RulesLoaded: len(set.All())}
 	if img != nil {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("container image: %d layers; system folders (/usr, /lib, /bin, /var) are judged by the installed package list, not file by file", img.Layers))
+		if img.Settings > 0 {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("container image: environment, entrypoint and command of the image config (%d lines) are checked as %s", img.Settings, image.ConfigFile))
+		}
 		if img.RPM {
 			res.Warnings = append(res.Warnings, "container image: the rpm package database is not read, so OpenSSL and OpenSSH of this image were not checked")
 		}
