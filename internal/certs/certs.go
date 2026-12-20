@@ -40,6 +40,30 @@ func WaitOnPublicCA(fs []model.Finding) {
 	}
 }
 
+// RootCopyFix replaces the fix of a key finding on a copy of a public root certificate in a repository
+const RootCopyFix = "Nothing to change in this file now: it is a copy of a root certificate that Chrome trusts. Public certificate authorities cannot issue post-quantum certificates yet; update the copy when the root store changes."
+
+// IsChromeRoot reports whether c is one of the trust anchors of Chrome's root store
+func IsChromeRoot(c *x509.Certificate) bool {
+	sum := sha256.Sum256(c.Raw)
+	_, ok := chromeRootStore[hex.EncodeToString(sum[:])]
+	return ok
+}
+
+// FileFindings are the Findings of a certificate stored in a file: the key of a copied public root
+// certificate waits on the public certificate authorities, like the key of a publicly trusted chain.
+func FileFindings(c *x509.Certificate, loc model.Location, what string, now time.Time) []model.Finding {
+	fs := Findings(c, loc, what, now)
+	if IsChromeRoot(c) {
+		for i, f := range fs {
+			if f.RuleID == "cert-key-rsa" || f.RuleID == "cert-key-ecc" {
+				fs[i].WaitingOn, fs[i].Fix = WaitPublicCA, RootCopyFix
+			}
+		}
+	}
+	return fs
+}
+
 // Info is a short description of one certificate.
 type Info = model.CertInfo
 

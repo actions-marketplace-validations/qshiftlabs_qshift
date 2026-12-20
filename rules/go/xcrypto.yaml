@@ -1,0 +1,198 @@
+id: go-x-ssh-weak-kex
+language: go
+description: SSH SHA-1 Diffie-Hellman key exchange enabled in golang.org/x/crypto/ssh
+match:
+  requires_import:
+    - "golang.org/x/crypto/ssh"
+  patterns:
+    - '\bssh\.(InsecureKeyExchangeDH1SHA1|InsecureKeyExchangeDH14SHA1|InsecureKeyExchangeDHGEXSHA1)\b'
+    - '"diffie-hellman-group(1|14|-exchange)-sha1"'
+finding:
+  algorithm: SHA-1 Diffie-Hellman
+  primitive: key-agreement
+  level: high
+  confidence: high
+  cnsa2: "Weak today. CNSA 2.0 key establishment: ML-KEM-1024."
+  fix: "Remove the SHA-1 methods from KeyExchanges and set the list explicitly: x/crypto/ssh's default list still ends with diffie-hellman-group14-sha1."
+---
+id: go-x-ssh-weak-cipher
+language: go
+description: SSH 3DES or RC4 (arcfour) cipher enabled in golang.org/x/crypto/ssh
+match:
+  requires_import:
+    - "golang.org/x/crypto/ssh"
+  patterns:
+    - '\bssh\.(InsecureCipherTripleDESCBC|InsecureCipherRC4|InsecureCipherRC4128|InsecureCipherRC4256)\b'
+    - '"(3des-cbc|arcfour|arcfour128|arcfour256)"'
+finding:
+  algorithm: 3DES/RC4
+  primitive: cipher
+  level: high
+  confidence: high
+  cnsa2: "Weak today. CNSA 2.0 requires AES-256."
+  fix: "Remove the cipher from Ciphers (x/crypto/ssh leaves it out by default); use ssh.CipherAES256GCM or ssh.CipherChaCha20Poly1305."
+---
+id: go-x-ssh-kex-classic
+language: go
+description: SSH KeyExchanges set without a post-quantum method in golang.org/x/crypto/ssh
+match:
+  requires_import:
+    - "golang.org/x/crypto/ssh"
+  patterns:
+    - '\bKeyExchanges\s*[:=]\s*\[\]string\{'
+  not_patterns:
+    - '(?i)mlkem'
+  block: true
+finding:
+  algorithm: classic key exchange only
+  primitive: key-agreement
+  level: critical
+  confidence: medium
+  cnsa2: "Sessions recorded today can be decrypted later. CNSA 2.0 key establishment: ML-KEM-1024."
+  fix: "Put ssh.KeyExchangeMLKEM768X25519 first, or leave KeyExchanges unset: recent x/crypto/ssh versions offer mlkem768x25519-sha256 first by default."
+---
+id: go-x-ssh-kex-mlkem768
+language: go
+description: SSH key exchange with mlkem768x25519-sha256 in golang.org/x/crypto/ssh (post-quantum hybrid, not the CNSA 2.0 parameter set)
+match:
+  requires_import:
+    - "golang.org/x/crypto/ssh"
+  patterns:
+    - '\bssh\.KeyExchangeMLKEM768X25519\b'
+    - '"mlkem768x25519-sha256"'
+finding:
+  algorithm: ML-KEM-768
+  primitive: key-agreement
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum hybrid, but CNSA 2.0 requires ML-KEM-1024."
+  fix: "Keep it first; add an ML-KEM-1024 method once x/crypto/ssh ships one."
+---
+id: go-x-ssh-md5-fingerprint
+language: go
+description: SSH host key shown as a legacy MD5 fingerprint (golang.org/x/crypto/ssh)
+match:
+  requires_import:
+    - "golang.org/x/crypto/ssh"
+  patterns:
+    - '\bssh\.FingerprintLegacyMD5\s*\('
+finding:
+  algorithm: MD5
+  primitive: hash
+  level: info
+  confidence: high
+  cnsa2: "MD5 fingerprint of a public key: shown to people to compare keys, not used to sign or encrypt."
+  fix: "Use ssh.FingerprintSHA256 (what OpenSSH shows by default)."
+---
+id: go-x-nacl-box
+language: go
+description: X25519 key agreement with golang.org/x/crypto/nacl/box
+match:
+  requires_import:
+    - "golang.org/x/crypto/nacl/box"
+  patterns:
+    - '\bbox\.(GenerateKey|Precompute|Seal|SealAnonymous)\s*\('
+finding:
+  algorithm: X25519
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. Replace with ML-KEM-1024."
+  fix: "Use crypto/hpke with a hybrid ML-KEM KEM (Go 1.26+) or crypto/mlkem GenerateKey1024 with an AEAD."
+---
+id: go-x-nacl-sign
+language: go
+description: Ed25519 signatures with golang.org/x/crypto/nacl/sign
+match:
+  requires_import:
+    - "golang.org/x/crypto/nacl/sign"
+  patterns:
+    - '\bsign\.(GenerateKey|Sign)\s*\('
+finding:
+  algorithm: Ed25519
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable signature. Replace with ML-DSA-87."
+  fix: "Go 1.27 has crypto/mldsa (ML-DSA-87)."
+---
+id: go-circl-ed25519
+language: go
+description: Ed25519 signatures from Cloudflare CIRCL
+match:
+  requires_import:
+    - '"github.com/cloudflare/circl/sign/ed25519"'
+  patterns:
+    - '\bed25519\.(GenerateKey|NewKeyFromSeed|Sign|SignPh|SignWithCtx)\s*\('
+finding:
+  algorithm: Ed25519
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable signature. Replace with ML-DSA-87."
+  fix: "Use circl/sign/mldsa/mldsa87 (or crypto/mldsa in Go 1.27)."
+---
+id: go-circl-ed448
+language: go
+description: Ed448 signatures from Cloudflare CIRCL
+match:
+  requires_import:
+    - '"github.com/cloudflare/circl/sign/ed448"'
+  patterns:
+    - '\bed448\.(GenerateKey|NewKeyFromSeed|Sign|SignPh)\s*\('
+finding:
+  algorithm: Ed448
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable signature. Replace with ML-DSA-87."
+  fix: "Use circl/sign/mldsa/mldsa87 (or crypto/mldsa in Go 1.27)."
+---
+id: go-circl-xdh
+language: go
+description: X25519 or X448 key agreement from Cloudflare CIRCL
+match:
+  requires_import:
+    - '"github.com/cloudflare/circl/dh/x25519"'
+    - '"github.com/cloudflare/circl/dh/x448"'
+  patterns:
+    - '\b(x25519|x448)\.(KeyGen|Shared)\s*\('
+finding:
+  algorithm: X25519/X448
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. Replace with ML-KEM-1024."
+  fix: "Use circl/kem/mlkem/mlkem1024 (or crypto/mlkem GenerateKey1024)."
+---
+id: go-circl-hybrid-kem
+language: go
+description: X25519MLKEM768 hybrid KEM from Cloudflare CIRCL (post-quantum hybrid, not the CNSA 2.0 parameter set)
+match:
+  requires_import:
+    - '"github.com/cloudflare/circl/kem/hybrid"'
+  patterns:
+    - '\bhybrid\.X25519MLKEM768\s*\('
+finding:
+  algorithm: ML-KEM-768
+  primitive: kem
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum hybrid, but CNSA 2.0 requires ML-KEM-1024."
+  fix: "Use circl/kem/mlkem/mlkem1024 for National Security Systems."
+---
+id: go-circl-kyber-hybrid
+language: go
+description: Pre-standard Kyber hybrid KEM from Cloudflare CIRCL
+match:
+  requires_import:
+    - '"github.com/cloudflare/circl/kem/hybrid"'
+  patterns:
+    - '\bhybrid\.(Kyber512X25519|Kyber768X25519|Kyber768X448|Kyber1024X448|P256Kyber768Draft00)\s*\('
+finding:
+  algorithm: Kyber (pre-standard)
+  primitive: kem
+  level: medium
+  confidence: high
+  cnsa2: "Pre-standard Kyber: the draft before FIPS 203, not interoperable with ML-KEM and not a CNSA 2.0 algorithm."
+  fix: "Move to hybrid.X25519MLKEM768 at least, or circl/kem/mlkem/mlkem1024."

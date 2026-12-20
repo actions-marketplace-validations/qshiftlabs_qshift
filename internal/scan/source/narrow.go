@@ -13,7 +13,9 @@ type namedAlg struct {
 }
 
 var namedAlgs = []namedAlg{
-	{"Ed25519", regexp.MustCompile(`(?i)ed25519|crypto_sign`), []string{"Ed25519", "EdDSA"}},
+	//NaCl wrappers: PyNaCl SigningKey / PrivateKey.generate() / Box, tweetnacl and swift-sodium sign / box key pairs
+	{"Ed25519", regexp.MustCompile(`(?i)ed25519|crypto_sign|signing\.signingkey|(^|[^\w.])signingkey(\s*\(|\.generate)|(^|[^a-z])sign\.keypair`), []string{"Ed25519", "EdDSA"}},
+	{"X25519", regexp.MustCompile(`(?i)(^|[^a-z])(sealed)?box([^a-z]|$)|(^|[^\w])privatekey\.generate\s*\(`), []string{"X25519", "XDH"}},
 	{"Ed448", regexp.MustCompile(`(?i)ed448`), []string{"Ed448", "EdDSA"}},
 	{"EdDSA", regexp.MustCompile(`(?i)eddsa`), []string{"EdDSA"}},
 	{"X25519", regexp.MustCompile(`(?i)x25519|curve25519|montgomery|crypto_box|crypto_kx|crypto_scalarmult`), []string{"X25519", "XDH", "ECDH", "ECIES"}},

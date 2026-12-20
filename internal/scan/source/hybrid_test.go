@@ -64,6 +64,8 @@ func TestIsTestPath(t *testing.T) {
 		"spec/config.go": false, "pkg/spec/encryption.go": false, "spec/Rsa.java": false, "lib/inspect.rb": false, "contrib/t.go": false,
 		"utility/unittest/server.key": true, "openssl/demos/certs/key.pem": true, "sample/sample-keys/client.key": true, "tools/example_keys/rsa.pem": true,
 		"src/main/java/com/example/demo/App.java": false, "io/grpc/stub/ClientCalls.java": false, "src/sample/app.go": false,
+		"crates/x/benches/sign.rs": true, "wolfcrypt/benchmark/benchmark.c": true, "bindings/rust/benchmarks/src/lib.rs": true, "apps/web/e2e/seed.ts": true,
+		"bench/cli.py": false, "src/workbench/key.ts": false, "pkg/e2ee/session.go": false,
 	} {
 		if got := IsTestPath(p); got != want {
 			t.Errorf("%s: %v, want %v", p, got, want)

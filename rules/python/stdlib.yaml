@@ -9,6 +9,9 @@ match:
     #passed or stored by name: {"legacy": hashlib.md5}, f(mode=hashlib.md5)
     - '\bhashlib\.md5\s*([,;)}\]]|$)'
     - '(?i)\bhashlib\.new\s*\(\s*[''"]md5[''"]'
+    #by name: getattr(hashlib, "md5")(data), functools.partial(hashlib.new, "md5")
+    - '(?i)\bgetattr\s*\(\s*hashlib\s*,\s*[''"]md5[''"]'
+    - '(?i)\bpartial\s*\(\s*hashlib\.new\s*,\s*[''"]md5[''"]'
     - '(^|[^\w.])md5\s*\('
   not_patterns:
     - '\bdef\s+md5\s*\('
@@ -37,6 +40,8 @@ match:
     - '\bhashlib\.sha1\s*\('
     - '\bhashlib\.sha1\s*([,;)}\]]|$)'
     - '(?i)\bhashlib\.new\s*\(\s*[''"]sha-?1[''"]'
+    - '(?i)\bgetattr\s*\(\s*hashlib\s*,\s*[''"]sha1[''"]'
+    - '(?i)\bpartial\s*\(\s*hashlib\.new\s*,\s*[''"]sha-?1[''"]'
     - '(^|[^\w.])sha1\s*\('
   not_patterns:
     - '\bdef\s+sha1\s*\('
@@ -233,3 +238,19 @@ finding:
   confidence: high
   cnsa2: "Weak today: level 0 lets in RSA and DH keys of any size and broken signature hashes."
   fix: "Drop @SECLEVEL=0 (keep the default level 1 or 2) and fix the peer that needed it."
+---
+id: py-ssl-ecdh-curve
+language: python
+description: ssl key exchange set to one classic elliptic curve (SSLContext.set_ecdh_curve)
+match:
+  requires_import:
+    - "ssl"
+  patterns:
+    - '\.set_ecdh_curve\s*\(\s*[''"]?\w'
+finding:
+  algorithm: EC
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable key exchange: the context offers this one curve instead of the library's default groups, which with OpenSSL 3.5+ start with the hybrid X25519MLKEM768. CNSA 2.0 key establishment: ML-KEM-1024."
+  fix: "Remove the call so OpenSSL's default groups apply (OpenSSL 3.5+ offers X25519MLKEM768 first)."

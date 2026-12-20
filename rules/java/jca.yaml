@@ -349,8 +349,8 @@ match:
   requires_import:
     - "org.bouncycastle"
   patterns:
-    - '\bnew\s+(RSA|EC|Ed25519|Ed448|X25519|X448|DSA|DH)KeyPairGenerator\s*\('
-    - '\bnew\s+(ECDSASigner|ECNRSigner|Ed25519Signer|Ed25519ctxSigner|Ed25519phSigner|Ed448Signer|RSADigestSigner|PSSSigner|DSASigner|X25519Agreement|X448Agreement|ECDHBasicAgreement|ECDHCBasicAgreement|DHBasicAgreement|RSAEngine|RSABlindedEngine)\s*\('
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(RSA|EC|Ed25519|Ed448|X25519|X448|DSA|DH)KeyPairGenerator\s*\('
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(ECDSASigner|ECNRSigner|Ed25519Signer|Ed25519ctxSigner|Ed25519phSigner|Ed448Signer|RSADigestSigner|PSSSigner|DSASigner|X25519Agreement|X448Agreement|ECDHBasicAgreement|ECDHCBasicAgreement|DHBasicAgreement|RSAEngine|RSABlindedEngine)\s*\('
 finding:
   algorithm: RSA/EC/EdDSA/XDH/DSA/DH
   primitive: signature-or-key-agreement
@@ -432,7 +432,7 @@ match:
   requires_import:
     - "org.bouncycastle"
   patterns:
-    - '\bnew\s+(MD2|MD4|MD5|SHA1)Digest\s*\('
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(MD2|MD4|MD5|SHA1)Digest\s*\('
 finding:
   algorithm: MD2/MD4/MD5/SHA-1
   primitive: hash
@@ -453,7 +453,7 @@ match:
   requires_import:
     - "org.bouncycastle"
   patterns:
-    - '\bnew\s+(DES|DESede|RC4|RC2|Blowfish)Engine\s*\('
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(DES|DESede|RC4|RC2|Blowfish)Engine\s*\('
 finding:
   algorithm: DES/3DES/RC4/RC2/Blowfish
   primitive: cipher

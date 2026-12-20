@@ -107,6 +107,8 @@ match:
   patterns:
     - '\b(md5|sha1)\.(New|Sum)\s*\('
     - '\bmd4\.New\s*\('
+    #the constructor stored or passed as a value: var newSum = md5.New, map[string]func() hash.Hash{"a": md5.New}
+    - '\b(md5|sha1|md4)\.New\s*([,;)}\]]|$)'
     #a crypto.Hash value: var digestAlgorithm = crypto.SHA1, rsa.SignPKCS1v15(r, k, crypto.SHA1, h)
     - '\bcrypto\.(MD4|MD5|SHA1)\b'
   not_patterns:
@@ -115,6 +117,10 @@ match:
     #a comparison, often to refuse it: if h == crypto.SHA1 { return errWeak }
     - '[=!]=\s*crypto\.(MD4|MD5|SHA1)\b'
     - '\bcrypto\.(MD4|MD5|SHA1)\s*[=!]='
+    #the hash of an HMAC or a key derivation: go-weak-hash-hmac
+    - '\bhmac\.New\s*\(\s*(md5|sha1)\.New\b'
+    - '\b(pbkdf2\.Key|hkdf\.(New|Key|Extract|Expand))\s*\(.*\b(md5|sha1)\.New\b'
+    - '(?i)hmac\w*\.\w+\s*\(\s*(md5|sha1)\.New\s*\)'
 finding:
   algorithm: MD4/MD5/SHA-1
   primitive: hash
@@ -130,6 +136,25 @@ finding:
     not_function: '(?i)(sign|verif|passw|auth|hmac|token|secret|deriv|kdf|crypt|cipher)'
     level: info
     note: "used as an id or checksum here, not for security: shown, not graded"
+---
+id: go-weak-hash-hmac
+language: go
+description: MD5 or SHA-1 as the hash of an HMAC or a key derivation (PBKDF2, HKDF)
+match:
+  requires_import:
+    - '"crypto/md5"'
+    - '"crypto/sha1"'
+  patterns:
+    - '\bhmac\.New\s*\(\s*(md5|sha1)\.New\b'
+    - '\b(pbkdf2\.Key|hkdf\.(New|Key|Extract|Expand))\s*\(.*\b(md5|sha1)\.New\b'
+    - '(?i)hmac\w*\.\w+\s*\(\s*(md5|sha1)\.New\s*\)'
+finding:
+  algorithm: HMAC-MD5/HMAC-SHA-1
+  primitive: mac
+  level: info
+  confidence: high
+  cnsa2: "HMAC over MD5 or SHA-1 is still safe as a MAC or PRF, but not a CNSA 2.0 hash: those are SHA-384 or SHA-512."
+  fix: "Move to SHA-256 or SHA-384 when the other side (TSIG peer, TURN server, stored hashes) can follow."
 ---
 id: go-weak-cipher
 language: go

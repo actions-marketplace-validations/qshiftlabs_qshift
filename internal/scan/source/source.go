@@ -369,7 +369,9 @@ var shellTestName = regexp.MustCompile(`(^|[-_.])tests?([-_.]|$)`)
 // mysql-test, Foo.Tests, foo_test), "test*" by prefix (testdata, test-ca, testhelpers, testing).
 var TestDirs = []string{"test*", "__tests__", "fixtures", "__fixtures__", "regress", "regression", "regressions",
 	"*tests", "*-test", "*_test", "*.test",
-	"examples", "_examples", "samples", "demos", "unittest",
+	"examples", "_examples", "samples", "demos", "unittest", "e2e",
+	//benchmarks (cargo benches); not bench, a real tool name in frappe/bench
+	"benches", "benchmark", "benchmarks",
 	//demo keys; not the singular example, sample, demo or stub: Java packages com/example/demo, grpc stub are code
 	"sample-keys", "sample_keys", "example-keys", "example_keys",
 	//Perl and OpenResty Test::Nginx tests
@@ -520,6 +522,7 @@ func ScanFiles(list []walk.File, set *rules.Set, opts Options) ([]model.Finding,
 		wanted = append(wanted, f)
 	}
 	var findings []model.Finding
+	var testMods []string
 	files := 0
 	walk.Read(wanted, maxFileBytes, opts.OnSkip, func(f walk.File, content []byte) {
 		lang := LanguageOf(f.Rel)
@@ -537,6 +540,9 @@ func ScanFiles(list []walk.File, set *rules.Set, opts Options) ([]model.Finding,
 		found := append(ScanFile(f.Rel, lang, content, set.ForLanguage(lang)), keyfiles.Embedded(f.Rel, content, time.Now())...)
 		if lang == "rust" {
 			found = rustInlineTests(found, content, opts.Tests, opts.NoDefaultIgnores)
+			if !opts.NoDefaultIgnores {
+				testMods = append(testMods, rustTestModules(f.Rel, content)...)
+			}
 		}
 		findings = append(findings, found...)
 		if opts.Inventory != nil && opts.OnInventory != nil {
@@ -550,6 +556,12 @@ func ScanFiles(list []walk.File, set *rules.Set, opts Options) ([]model.Finding,
 			}
 		}
 	})
+	//test modules in their own files: #[cfg(test)] mod tests; in the parent
+	if len(testMods) > 0 {
+		findings = asTestCode(findings, opts.Tests, func(f model.Finding) bool {
+			return strings.HasSuffix(f.Location.Path, ".rs") && inRustTestModule(f.Location.Path, testMods)
+		})
+	}
 	SortFindings(findings)
 	return findings, files
 }

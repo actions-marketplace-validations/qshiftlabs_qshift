@@ -108,7 +108,7 @@ func jksFindings(loc model.Location, content []byte, now time.Time) ([]model.Fin
 	}
 	var out []model.Finding
 	for _, c := range list {
-		out = append(out, certs.Findings(c, loc, "keystore certificate", now)...)
+		out = append(out, certs.FileFindings(c, loc, "keystore certificate", now)...)
 	}
 	return out, keys, true
 }

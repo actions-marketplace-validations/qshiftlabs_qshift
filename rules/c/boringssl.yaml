@@ -38,8 +38,13 @@ description: X-Wing (ML-KEM-768 with X25519) from BoringSSL (openssl/xwing.h)
 match:
   requires_import:
     - "openssl/xwing.h"
+    - "openssl/hpke.h"
   patterns:
     - '\bXWING_(generate_key|private_key_from_seed|public_from_private|encap|decap)\s*\('
+    - '\bEVP_hpke_xwing\s*\('
+  not_patterns:
+    - '^\s*OPENSSL_EXPORT\b'
+    - '^\s*(OPENSSL_EXPORT\s+)?const\s+EVP_HPKE_KEM\s*\*\s*EVP_hpke_\w+\s*\('
 finding:
   algorithm: X-Wing (ML-KEM-768 + X25519)
   primitive: kem
@@ -63,3 +68,41 @@ finding:
   confidence: high
   cnsa2: "Post-quantum (FIPS 205), but not a CNSA 2.0 algorithm: CNSA 2.0 signs with ML-DSA-87, and with LMS/XMSS for firmware."
   fix: "For CNSA 2.0 use MLDSA87_*; SLH-DSA is fine under the NIST profile."
+---
+id: c-boringssl-curve25519
+language: c
+description: X25519 or Ed25519 from BoringSSL / AWS-LC's own API (openssl/curve25519.h)
+match:
+  requires_import:
+    - "openssl/curve25519.h"
+  patterns:
+    - '\b(X25519_keypair|X25519_public_from_private|X25519|ED25519_keypair|ED25519_keypair_from_seed|ED25519_sign)\s*\('
+  not_patterns:
+    #the library's own declarations in curve25519.h
+    - '^\s*(OPENSSL_EXPORT\s+)?(void|int)\s+(X25519|ED25519)\w*\s*\('
+finding:
+  algorithm: X25519/Ed25519
+  primitive: key-agreement-or-signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. Replace X25519 with ML-KEM-1024 and Ed25519 with ML-DSA-87."
+  fix: "BoringSSL has MLKEM1024_* (openssl/mlkem.h) and MLDSA87_* (openssl/mldsa.h)."
+---
+id: c-boringssl-hpke-classic
+language: c
+description: HPKE with a classic KEM in BoringSSL / AWS-LC (DHKEM X25519, P-256 or P-384)
+match:
+  requires_import:
+    - "openssl/hpke.h"
+  patterns:
+    - '\bEVP_hpke_(x25519|p256|p384)_hkdf_sha(256|384)\s*\('
+  not_patterns:
+    - '^\s*OPENSSL_EXPORT\b'
+    - '^\s*(OPENSSL_EXPORT\s+)?const\s+EVP_HPKE_KEM\s*\*\s*EVP_hpke_\w+\s*\('
+finding:
+  algorithm: X25519/ECDH
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable key exchange: messages sealed today can be opened later. CNSA 2.0 key establishment: ML-KEM-1024."
+  fix: "Use EVP_hpke_mlkem1024() (or EVP_hpke_xwing() / EVP_hpke_mlkem768() outside National Security Systems)."

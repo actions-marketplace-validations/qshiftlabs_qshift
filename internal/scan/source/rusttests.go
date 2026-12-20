@@ -1,6 +1,7 @@
 package source
 
 import (
+	"path"
 	"regexp"
 	"strings"
 
@@ -99,9 +100,17 @@ func rustInlineTests(fs []model.Finding, content []byte, tests, noIgnores bool) 
 	if in == nil {
 		return fs
 	}
+	return asTestCode(fs, tests, func(f model.Finding) bool {
+		l := f.Location.Line
+		return l > 0 && l <= len(in) && in[l-1]
+	})
+}
+
+// asTestCode drops the findings isTest picks, or with tests keeps them marked with TestReason
+func asTestCode(fs []model.Finding, tests bool, isTest func(model.Finding) bool) []model.Finding {
 	out := fs[:0]
 	for _, f := range fs {
-		if l := f.Location.Line; l > 0 && l <= len(in) && in[l-1] {
+		if isTest(f) {
 			if !tests {
 				continue
 			}
@@ -112,4 +121,52 @@ func rustInlineTests(fs []model.Finding, content []byte, tests, noIgnores bool) 
 		out = append(out, f)
 	}
 	return out
+}
+
+var (
+	rustModDecl  = regexp.MustCompile(`^\s*(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+(?:r#)?([A-Za-z_]\w*)\s*;`)
+	rustAttrOnly = regexp.MustCompile(`^\s*(#\[[^\]]*\]\s*)*(//.*)?$`)
+)
+
+// rustTestModules returns where the modules live that a Rust file declares under #[cfg(test)] without a
+// body (#[cfg(test)] mod tests;): for each the module's file and its folder of submodules, slash paths
+// ending in .rs and / relative to the scan root. Modules with a #[path] attribute are left out.
+func rustTestModules(rel string, content []byte) []string {
+	if !strings.Contains(string(content), "cfg(") {
+		return nil
+	}
+	lines := SplitLines(content)
+	dir, base := path.Dir(rel), path.Base(rel)
+	if base != "mod.rs" && base != "lib.rs" && base != "main.rs" {
+		dir = path.Join(dir, strings.TrimSuffix(base, ".rs"))
+	}
+	var out []string
+	for i := 0; i < len(lines); i++ {
+		if !rustCfgTest.MatchString(lines[i]) {
+			continue
+		}
+		//the item follows on the same line or after more attributes
+		text := lines[i][strings.IndexByte(lines[i], ']')+1:]
+		for j := i + 1; rustAttrOnly.MatchString(text) && j < len(lines) && j <= i+4; j++ {
+			text = lines[j]
+		}
+		if strings.Contains(text, "#[path") {
+			continue
+		}
+		if m := rustModDecl.FindStringSubmatch(text); m != nil {
+			out = append(out, path.Join(dir, m[1]+".rs"), path.Join(dir, m[1])+"/")
+		}
+	}
+	return out
+}
+
+// inRustTestModule reports whether a slash path is one of the module files or below one of the folders
+// from rustTestModules
+func inRustTestModule(rel string, mods []string) bool {
+	for _, m := range mods {
+		if rel == m || strings.HasSuffix(m, "/") && strings.HasPrefix(rel, m) {
+			return true
+		}
+	}
+	return false
 }

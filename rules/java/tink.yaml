@@ -17,3 +17,55 @@ finding:
   confidence: high
   cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87 (signatures), ML-KEM-1024 (key establishment)."
   fix: "Keep keys in a Tink keyset so they can be rotated, and plan ML-DSA-87 and ML-KEM-1024 key templates as Tink adds them."
+---
+id: java-tink-mldsa-below-cnsa2
+language: java
+description: ML-DSA-44 or ML-DSA-65 keys from Google Tink (post-quantum, not the CNSA 2.0 parameter set)
+match:
+  requires_import:
+    - "com.google.crypto.tink.signature.MlDsaParameters"
+  patterns:
+    - '\b(MlDsaInstance\.)?ML_DSA_(44|65)\b'
+  not_patterns:
+    - '^\s*import\b'
+finding:
+  algorithm: ML-DSA-44/65
+  primitive: signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, but CNSA 2.0 allows only ML-DSA-87 (NIST IR 8547 accepts ML-DSA-65)."
+  fix: "Use MlDsaInstance.ML_DSA_87 for National Security Systems."
+---
+id: java-tink-mldsa-87
+language: java
+description: ML-DSA-87 keys from Google Tink
+match:
+  requires_import:
+    - "com.google.crypto.tink.signature.MlDsaParameters"
+  patterns:
+    - '\b(MlDsaInstance\.)?ML_DSA_87\b'
+  not_patterns:
+    - '^\s*import\b'
+finding:
+  algorithm: ML-DSA-87
+  primitive: signature
+  level: ok
+  confidence: high
+  cnsa2: "CNSA 2.0 signature algorithm."
+  fix: "None needed."
+---
+id: java-tink-slh-dsa
+language: java
+description: SLH-DSA keys from Google Tink
+match:
+  requires_import:
+    - "com.google.crypto.tink.signature.SlhDsaParameters"
+  patterns:
+    - '\bSlhDsaParameters\.create\w*\s*\('
+finding:
+  algorithm: SLH-DSA
+  primitive: signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum (FIPS 205), but not a CNSA 2.0 algorithm: CNSA 2.0 signs with ML-DSA-87, and with LMS/XMSS for firmware."
+  fix: "Use ML-DSA-87 where CNSA 2.0 applies; SLH-DSA is fine under NIST IR 8547 and the EU profile."
