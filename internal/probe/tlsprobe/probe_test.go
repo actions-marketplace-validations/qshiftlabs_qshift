@@ -604,6 +604,24 @@ func TestProbeAES256(t *testing.T) {
 	if r.AES256 == nil || !*r.AES256 || slices.Contains(ruleIDs(r.Findings(now)), "tls-cipher-below-cnsa2") {
 		t.Errorf("Go server accepts every TLS 1.3 suite: AES256 %v, findings %v", r.AES256, ruleIDs(r.Findings(now)))
 	}
+	//a server that takes only a post-quantum group still answers the AES-256 test
+	addrPQ := serve(t, &tls.Config{Certificates: []tls.Certificate{selfSigned(t)}, MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}})
+	rPQ, err := Probe(addrPQ, Options{Timeout: 3 * time.Second, ServerName: "probe.test", Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rPQ.AES256 == nil || !*rPQ.AES256 {
+		t.Errorf("post-quantum only server: AES256 %v, notes %v", rPQ.AES256, rPQ.Notes)
+	}
+	//no TLS 1.3 at all: the AES-256 test says nothing
+	addr12 := serve(t, &tls.Config{Certificates: []tls.Certificate{selfSigned(t)}, MaxVersion: tls.VersionTLS12})
+	r12, err := Probe(addr12, Options{Timeout: 3 * time.Second, ServerName: "probe.test", Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r12.AES256 != nil {
+		t.Errorf("TLS 1.2 only server: AES256 %v", *r12.AES256)
+	}
 	//Go servers cannot turn TLS 1.3 suites off, so the other side is checked on the result
 	no := false
 	r2 := &Result{versions: map[uint16]bool{VersionTLS13: true}, AES256: &no}
