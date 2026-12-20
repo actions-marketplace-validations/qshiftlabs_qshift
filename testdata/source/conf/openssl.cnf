@@ -9,3 +9,9 @@ default_md = sha1
 [ req ]
 default_bits = 1024
 default_bits = 2048
+
+[pq_removed_sect]
+Groups = DEFAULT:-X25519MLKEM768
+Groups = SecP384r1MLKEM1024:-X25519MLKEM768
+Groups = X25519:P-256:-X25519MLKEM768
+Groups = X25519MLKEM768:-SecP384r1MLKEM1024

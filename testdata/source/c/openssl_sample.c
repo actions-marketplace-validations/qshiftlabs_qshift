@@ -17,4 +17,6 @@ static void demo(SSL_CTX *ctx)
     EVP_PKEY *kem = EVP_PKEY_Q_keygen(NULL, NULL, "ML-KEM-1024");
     EVP_PKEY *sig = EVP_PKEY_Q_keygen(NULL, NULL, "ML-DSA-65");
     const EVP_MD *ok = EVP_sha384();
+    SSL_CTX_set1_groups_list(ctx, "DEFAULT:-X25519MLKEM768");
+    SSL_CTX_set1_groups_list(ctx, "SecP384r1MLKEM1024:-X25519MLKEM768");
 }

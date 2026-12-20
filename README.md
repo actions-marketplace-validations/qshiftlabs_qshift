@@ -261,6 +261,7 @@ Suppressed findings do not count. `--profile cnsa2` (default) follows NSA CNSA 2
 | `conf-spring-tls-old` | Spring Boot `server.ssl.enabled-protocols` with TLS 1.0 or 1.1 in `application.properties` |
 | `conf-groups-no-pq` | an explicit TLS group list without ML-KEM (nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`, HAProxy and Caddy `curves`, OpenSSL `Groups =`, PostgreSQL `ssl_groups` / `ssl_ecdh_curve`, OpenVPN `tls-groups`): it switches off the hybrid default of OpenSSL 3.5+ |
 | `conf-groups-pq-below-cnsa2`, `conf-groups-pq-cnsa2` | X25519MLKEM768 (medium) or SecP384r1MLKEM1024 / MLKEM1024 (ok) in the list |
+| `conf-groups-pq-removed` | a group list that removes its ML-KEM group with `-`, such as OpenSSL 3.5+ `Groups = DEFAULT:-X25519MLKEM768`: classic groups only (critical); `c-openssl-groups-pq-removed` is the same in `SSL_CTX_set1_groups_list` calls |
 | `conf-ssh-*` | `KexAlgorithms` that replaces the defaults without ML-KEM or sntrup761, SHA-1 key exchange, weak ciphers, MD5 or SHA-1 MACs, `ssh-rsa` / `ssh-dss` signatures; lists starting with `+` or `^` add to the defaults and `-` lists remove, as in OpenSSH |
 | `conf-openssl-*` | `MinProtocol` below TLS 1.2, `@SECLEVEL=0`, `default_md = sha1`, `default_bits` under 2048 |
 | `conf-wireguard-no-psk` | a WireGuard `[Peer]` in a file without any `PresharedKey`: the tunnel key comes from X25519 alone (critical) |

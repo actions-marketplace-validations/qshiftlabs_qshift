@@ -182,6 +182,24 @@ finding:
   cnsa2: "Quantum-vulnerable key exchange. CNSA 2.0 wants MLKEM1024 or SecP384r1MLKEM1024."
   fix: "Put X25519MLKEM768 (or SecP384r1MLKEM1024 / MLKEM1024 for CNSA 2.0) first in the list, or leave the OpenSSL 3.5+ default."
 ---
+id: c-openssl-groups-pq-removed
+language: c
+description: TLS group list that removes its ML-KEM group ("DEFAULT:-X25519MLKEM768"), leaving classic groups only
+match:
+  requires_import:
+    - "openssl/"
+  patterns:
+    - '\b(SSL_CTX_set1_groups_list|SSL_set1_groups_list|SSL_CTX_set1_curves_list|SSL_set1_curves_list)\s*\([^,]+,\s*"([^"]*[:/])?-[A-Za-z0-9]*MLKEM'
+  not_patterns:
+    - '(?i)["*?:/][A-Za-z0-9]*MLKEM'
+finding:
+  algorithm: classic ECDHE groups only
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable key exchange. CNSA 2.0 wants MLKEM1024 or SecP384r1MLKEM1024."
+  fix: "Drop the -X25519MLKEM768 entry so the OpenSSL 3.5+ default keeps its hybrid group, or put SecP384r1MLKEM1024 / MLKEM1024 first for CNSA 2.0."
+---
 id: c-openssl-pq-below-cnsa2
 language: c
 description: ML-KEM-512/768, ML-DSA-44/65 or a hybrid group below CNSA 2.0 in OpenSSL

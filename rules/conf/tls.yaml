@@ -63,9 +63,9 @@ language: conf
 description: TLS group list with a hybrid group below CNSA 2.0 (X25519MLKEM768 or SecP256r1MLKEM768)
 match:
   patterns:
-    - '(?i)(ssl_ecdh_curve|ssl_groups|tls-groups|ssl_conf_command\s+(groups|curves)|SSLOpenSSLConfCmd\s+(groups|curves)|\bcurves|^\s*(groups|curves)\s*=)\s*[^#;]*(X25519MLKEM768|SecP256r1MLKEM768)'
+    - '(?i)(ssl_ecdh_curve|ssl_groups|tls-groups|ssl_conf_command\s+(groups|curves)|SSLOpenSSLConfCmd\s+(groups|curves)|\bcurves|^\s*(groups|curves)\s*=)\s*([^#;]*[\s=:/''"*?,])?(X25519MLKEM768|SecP256r1MLKEM768)'
   not_patterns:
-    - '(?i)MLKEM1024'
+    - '(?i)(^|[\s=:/''"*?,])(SecP384r1)?MLKEM1024'
 finding:
   algorithm: X25519MLKEM768
   primitive: key-agreement
@@ -79,7 +79,7 @@ language: conf
 description: TLS group list with an ML-KEM-1024 group (SecP384r1MLKEM1024 or MLKEM1024)
 match:
   patterns:
-    - '(?i)(ssl_ecdh_curve|ssl_groups|tls-groups|ssl_conf_command\s+(groups|curves)|SSLOpenSSLConfCmd\s+(groups|curves)|\bcurves|^\s*(groups|curves)\s*=)\s*[^#;]*(SecP384r1MLKEM1024|MLKEM1024)'
+    - '(?i)(ssl_ecdh_curve|ssl_groups|tls-groups|ssl_conf_command\s+(groups|curves)|SSLOpenSSLConfCmd\s+(groups|curves)|\bcurves|^\s*(groups|curves)\s*=)\s*([^#;]*[\s=:/''"*?,])?(SecP384r1MLKEM1024|MLKEM1024)'
 finding:
   algorithm: SecP384r1MLKEM1024
   primitive: key-agreement
@@ -87,6 +87,22 @@ finding:
   confidence: high
   cnsa2: "CNSA 2.0 key establishment."
   fix: "None needed."
+---
+id: conf-groups-pq-removed
+language: conf
+description: TLS group list that removes its ML-KEM group (DEFAULT:-X25519MLKEM768 in OpenSSL 3.5+), leaving classic groups only
+match:
+  patterns:
+    - '(?i)(ssl_ecdh_curve|ssl_groups|tls-groups|ssl_conf_command\s+(groups|curves)|SSLOpenSSLConfCmd\s+(groups|curves)|\bcurves|^\s*(groups|curves)\s*=)\s*[^#;]*[\s=:/''",]-[A-Za-z0-9]*MLKEM'
+  not_patterns:
+    - '(?i)(^|[\s=:/''"*?,])[A-Za-z0-9]*MLKEM'
+finding:
+  algorithm: classic ECDHE groups only
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable key exchange. CNSA 2.0 wants MLKEM1024 or SecP384r1MLKEM1024."
+  fix: "Drop the -X25519MLKEM768 entry so the OpenSSL 3.5+ default keeps its hybrid group (SecP384r1MLKEM1024 first for CNSA 2.0). Needs TLS 1.3."
 ---
 id: conf-tls-dh-param-small
 language: conf
