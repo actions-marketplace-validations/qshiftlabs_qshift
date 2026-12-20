@@ -112,7 +112,7 @@ match:
     - '\bdecrepit\.ciphers\.algorithms\.\w+'
     - '(^|[^.\w])(TripleDES|ARC4|Blowfish|CAST5|IDEA|SEED)\s*\('
 finding:
-  algorithm: DES/3DES/RC4
+  algorithm: DES/3DES/RC4/Blowfish
   primitive: cipher
   level: high
   confidence: high

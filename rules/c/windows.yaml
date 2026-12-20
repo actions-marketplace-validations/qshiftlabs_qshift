@@ -8,7 +8,7 @@ match:
   patterns:
     - '\b(BCRYPT|NCRYPT)_(RSA|RSA_SIGN|ECDSA|ECDSA_P256|ECDSA_P384|ECDSA_P521|ECDH|ECDH_P256|ECDH_P384|ECDH_P521|DH|DSA)_ALGORITHM\b'
 finding:
-  algorithm: RSA/ECC/DH
+  algorithm: RSA/ECC/DH/DSA
   primitive: signature-or-key-agreement
   level: critical
   confidence: high
@@ -25,7 +25,7 @@ match:
   patterns:
     - '\bBCRYPT_(MD2|MD4|MD5|SHA1|DES|DESX|3DES|3DES_112|RC2|RC4)_ALGORITHM\b'
 finding:
-  algorithm: MD5/SHA-1/DES
+  algorithm: MD4/MD5/SHA-1/DES/3DES/RC2/RC4
   primitive: hash-or-cipher
   level: high
   confidence: high
@@ -75,7 +75,7 @@ match:
   patterns:
     - '\bCALG_(RSA_SIGN|RSA_KEYX|DH_SF|DH_EPHEM|DSS_SIGN|ECDSA|ECDH|ECDH_EPHEM)\b'
 finding:
-  algorithm: RSA/ECC/DH
+  algorithm: RSA/ECC/DH/DSA
   primitive: signature-or-key-agreement
   level: critical
   confidence: high
@@ -91,7 +91,7 @@ match:
   patterns:
     - '\bCALG_(MD2|MD4|MD5|SHA|SHA1|DES|3DES|3DES_112|RC2|RC4)\b'
 finding:
-  algorithm: MD5/SHA-1/DES
+  algorithm: MD5/SHA-1/DES/3DES/RC2/RC4
   primitive: hash-or-cipher
   level: high
   confidence: high

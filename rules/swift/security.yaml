@@ -36,7 +36,7 @@ match:
   patterns:
     - '\bCC_(MD2|MD4|MD5|SHA1)\s*\('
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: high
@@ -50,7 +50,7 @@ match:
   patterns:
     - '\bkCCAlgorithm(DES|3DES|RC4|RC2|Blowfish|CAST)\b'
 finding:
-  algorithm: DES/3DES/RC4
+  algorithm: DES/3DES/RC4/RC2/Blowfish
   primitive: cipher
   level: high
   confidence: high
@@ -99,7 +99,7 @@ match:
     - '\bEdDSA\.(PrivateKey|PublicKey)\b'
     - '\bJWTSigner\.(rs|ps|es)(256|384|512)\b'
 finding:
-  algorithm: RSA/ECDSA (JWT)
+  algorithm: RSA/ECDSA/EdDSA (JWT)
   primitive: signature
   level: critical
   confidence: medium

@@ -51,7 +51,7 @@ match:
   patterns:
     - '(?i)^\s*(cipher|data-ciphers|data-ciphers-fallback|ncp-ciphers)\s+(\S+:)*(BF-CBC|DES-\S+|DES-EDE3?-\S+|DESX-CBC|RC2-\S+|CAST5-\S+)'
 finding:
-  algorithm: Blowfish/DES/3DES
+  algorithm: Blowfish/DES/3DES/RC2
   primitive: block-cipher
   level: high
   confidence: high

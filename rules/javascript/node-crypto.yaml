@@ -43,7 +43,7 @@ match:
     - '\bcreateHash\s*\(\s*[''"](md5|md4|sha1|sha-1)[''"]'
     - '\bcrypto\.hash\s*\(\s*[''"](md5|sha1)[''"]'
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: high

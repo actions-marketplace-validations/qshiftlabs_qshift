@@ -25,7 +25,7 @@ match:
     - '\bJWT\.(encode|decode)\b[^#]*[''"]((RS|PS|ES)(256|384|512)K?|EdDSA|ED25519)[''"]'
     - '\balgorithms?:\s*\[?\s*[''"]((RS|PS|ES)(256|384|512)K?|EdDSA|ED25519)[''"]'
 finding:
-  algorithm: RSA/ECDSA (JWT)
+  algorithm: RSA/ECDSA/EdDSA (JWT)
   primitive: signature
   level: critical
   confidence: medium

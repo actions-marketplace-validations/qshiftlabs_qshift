@@ -56,7 +56,7 @@ match:
   patterns:
     - '\b(wc_InitMd5|wc_Md5Update|wc_Md5Hash|wc_InitSha|wc_ShaUpdate|wc_ShaHash|wc_Des_SetKey|wc_Des3_SetKey|wc_Arc4SetKey)\s*\('
 finding:
-  algorithm: MD5/SHA-1/DES
+  algorithm: MD5/SHA-1/DES/3DES/RC4
   primitive: hash-or-cipher
   level: high
   confidence: high

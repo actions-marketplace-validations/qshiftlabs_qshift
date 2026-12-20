@@ -8,7 +8,7 @@ match:
     - '\b(RSASS|RSAES|ECDSA|ECDH|ECMQV|DH|DSA)\s*<'
     - '\b(InvertibleRSAFunction|RSA::PrivateKey|x25519|ed25519Signer|ed25519::Signer)\b'
 finding:
-  algorithm: RSA/ECC/DH
+  algorithm: RSA/ECC/DH/DSA
   primitive: signature-or-key-agreement
   level: critical
   confidence: medium
@@ -27,7 +27,7 @@ match:
   not_patterns:
     - '#include'
 finding:
-  algorithm: MD5/SHA-1/DES
+  algorithm: MD5/SHA-1/DES/3DES/RC4
   primitive: hash-or-cipher
   level: high
   confidence: medium
