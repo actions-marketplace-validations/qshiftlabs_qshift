@@ -814,6 +814,12 @@ var ruleCases = []ruleCase{
 	{"c openssl own declarations", "evp.h", "c", "#include <openssl/evp.h>\nOPENSSL_EXPORT const EVP_MD *EVP_md5(void);\nconst EVP_CIPHER *EVP_des_ede3(void)\nOPENSSL_EXPORT void DES_ede3_cbc_encrypt(const uint8_t *in,\nint MD5_Init(MD5_CTX *c)\n", nil, ""},
 	{"c openssl md5 call", "a.c", "c", "#include <openssl/evp.h>\nconst EVP_MD *md = EVP_md5();\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
 	{"c openssl int result of a call", "a.c", "c", "#include <openssl/md5.h>\nint r = MD5_Init(&c);\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c md5 under #if 0", "a.c", "c", "#include <openssl/evp.h>\n#if 0\nconst EVP_MD *md = EVP_md5();\n#endif\n", nil, ""},
+	{"c md5 under nested #if 0", "a.c", "c", "#include <openssl/evp.h>\n#if 0 /* old */\n#ifdef HAVE_MD5\nconst EVP_MD *md = EVP_md5();\n#endif\n#else\nint x = 1;\n#endif\n", nil, ""},
+	{"c md5 in the #else of #if 0", "a.c", "c", "#include <openssl/evp.h>\n#if 0\nint x = 1;\n#else\nconst EVP_MD *md = EVP_md5();\n#endif\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c md5 in the #else of #if 1", "a.c", "c", "#include <openssl/evp.h>\n#if (1)\nint x = 1;\n#else\nconst EVP_MD *md = EVP_md5();\n#endif\n", nil, ""},
+	{"c md5 after #if 0 ends", "a.c", "c", "#include <openssl/evp.h>\n#if 0\nint x = 1;\n#endif\nconst EVP_MD *md = EVP_md5();\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c md5 under a build switch", "a.c", "c", "#include <openssl/evp.h>\n#ifdef LEGACY\nconst EVP_MD *md = EVP_md5();\n#endif\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
 	{"cs hash comparison", "A.cs", "csharp", "using System.Security.Cryptography;\nif (hashAlgorithm != HashAlgorithmName.SHA1) { throw new X(); }\n", nil, ""},
 	{"cs sha1 for a signature", "A.cs", "csharp", "using System.Security.Cryptography;\nrsa.SignData(d, HashAlgorithmName.SHA1, p);\n", []string{"cs-weak-hash"}, model.LevelHigh},
 	{"shell random nonce note", "a.sh", "shell", "NONCE=$RANDOM$RANDOM\n", []string{"shell-insecure-random-nonce"}, ""},
@@ -1254,6 +1260,43 @@ func TestConstants(t *testing.T) {
 		}
 		if strings.Join(ids, ",") != strings.Join(c.want, ",") {
 			t.Errorf("%s: rules %v, want %v", c.name, ids, c.want)
+		}
+	}
+}
+
+func TestDeadCodeLines(t *testing.T) {
+	src := []string{
+		"#if 0",            //0 directive
+		"md5();",           //1 dead
+		"#if X",            //2 nested, still dead
+		"md5();",           //3 dead
+		"#endif",           //4
+		"#elif HAVE_SHA",   //5 depends on the build
+		"sha();",           //6 code
+		"#else",            //7
+		"none();",          //8 code: the #elif may not hold
+		"#endif",           //9
+		"#if 1",            //10
+		"a();",             //11 code
+		"#elifdef Y",       //12 never reached
+		"b();",             //13 dead
+		"#else",            //14
+		"c();",             //15 dead
+		"#endif",           //16
+		"/*",               //17 block comment
+		"#if 0",            //18 inside the comment: not a directive
+		"*/",               //19
+		"d();",             //20 code
+		"#  if false // x", //21
+		"e();",             //22 dead
+		"#  endif",         //23
+		"f();",             //24 code
+	}
+	want := []bool{true, true, true, true, true, true, false, true, false, true, true, false, true, true, true, true, true, true, true, true, false, true, true, true, false}
+	got := commentLines("c", src)
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("line %d %q: comment %v, want %v", i, src[i], got[i], want[i])
 		}
 	}
 }

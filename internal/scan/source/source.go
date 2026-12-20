@@ -829,8 +829,16 @@ func commentLines(lang string, lines []string) []bool {
 		blocks = blocks || p == "/*"
 	}
 	inBlock, luaClose := false, ""
+	var pp ifStack
 	for i, line := range lines {
 		t := strings.TrimSpace(line)
+		if lang == "c" && !inBlock {
+			//code that never compiles (#if 0) is not a use
+			if pp.directive(t) || pp.dead() {
+				out[i] = true
+				continue
+			}
+		}
 		switch {
 		case lang == "lua":
 			out[i], luaClose = luaCommentLine(t, luaClose)
@@ -848,6 +856,86 @@ func commentLines(lang string, lines []string) []bool {
 		}
 	}
 	return out
+}
+
+// ifStack follows C preprocessor conditionals to find code that never compiles: the body of #if 0 up to its
+// #elif, #else or #endif, and everything after the branch of an #if 1; nested and unknown conditions are followed
+type ifStack []ifFrame
+
+type ifFrame struct {
+	//taken: an earlier branch always compiles; dead: the branch we are in never does
+	taken, dead bool
+}
+
+var condRe = regexp.MustCompile(`^#\s*(if|ifdef|ifndef|elif|elifdef|elifndef|else|endif)\b(.*)$`)
+
+// directive reads a conditional line and reports whether it was one
+func (s *ifStack) directive(t string) bool {
+	m := condRe.FindStringSubmatch(t)
+	if m == nil {
+		return false
+	}
+	n := len(*s)
+	switch m[1] {
+	case "if", "ifdef", "ifndef":
+		v := 0
+		if m[1] == "if" {
+			v = constCond(m[2])
+		}
+		*s = append(*s, ifFrame{taken: v > 0, dead: v < 0})
+	case "elif", "elifdef", "elifndef":
+		if n == 0 {
+			return true
+		}
+		f := &(*s)[n-1]
+		v := 0
+		if m[1] == "elif" {
+			v = constCond(m[2])
+		}
+		f.dead = f.taken || v < 0
+		f.taken = f.taken || v > 0
+	case "else":
+		if n > 0 {
+			f := &(*s)[n-1]
+			f.dead = f.taken
+		}
+	case "endif":
+		if n > 0 {
+			*s = (*s)[:n-1]
+		}
+	}
+	return true
+}
+
+// dead reports whether the current line sits in a branch that never compiles
+func (s ifStack) dead() bool {
+	for _, f := range s {
+		if f.dead {
+			return true
+		}
+	}
+	return false
+}
+
+// constCond is 1 for a condition that is always true (1, true), -1 for always false (0, false), 0 when it depends on the build
+func constCond(expr string) int {
+	if i := strings.Index(expr, "//"); i >= 0 {
+		expr = expr[:i]
+	}
+	if i := strings.Index(expr, "/*"); i >= 0 {
+		expr = expr[:i]
+	}
+	expr = strings.TrimSpace(expr)
+	for strings.HasPrefix(expr, "(") && strings.HasSuffix(expr, ")") {
+		expr = strings.TrimSpace(expr[1 : len(expr)-1])
+	}
+	switch expr {
+	case "0", "false":
+		return -1
+	case "1", "true":
+		return 1
+	}
+	return 0
 }
 
 // luaOpen matches the start of a Lua block comment: --[[ or --[==[, closed by ]] or ]==] of the same level
