@@ -131,10 +131,19 @@ func approvedBy(ok func(string) bool, alg string) bool {
 	return prev != ""
 }
 
+// CNSAOnly are findings about what only CNSA asks for (AES-256 where AES-128 is fine): medium under the CNSA 2.0 profile, info under the others
+var CNSAOnly = map[string]bool{"tls-cipher-below-cnsa2": true}
+
 // Level is the level of a finding under a profile.
 func Level(profile string, f model.Finding) model.Level {
 	if f.Level != model.LevelMedium {
 		return f.Level
+	}
+	if CNSAOnly[f.RuleID] {
+		if profile == ProfileCNSA2 || profile == "" {
+			return model.LevelMedium
+		}
+		return model.LevelInfo
 	}
 	if profile == ProfileNIST && NISTApproved(f.Algorithm) || profile == ProfileEU && EUAgreed(f.Algorithm) || profile == ProfileSA && SAAccepted(f.Algorithm) {
 		return model.LevelOK

@@ -10,14 +10,17 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/qshiftlabs/qshift/internal/baseline"
 	"github.com/qshiftlabs/qshift/internal/model"
 	"github.com/qshiftlabs/qshift/internal/rules"
 )
 
 const (
-	schemaURI = "https://json.schemastore.org/sarif-2.1.0.json"
-	version   = "2.1.0"
-	infoURI   = "https://qshiftlabs.com"
+	// fingerprintKey names the baseline fingerprint in partialFingerprints (rule, place and snippet, not the line)
+	fingerprintKey = "qshift/v1"
+	schemaURI      = "https://json.schemastore.org/sarif-2.1.0.json"
+	version        = "2.1.0"
+	infoURI        = "https://qshiftlabs.com"
 )
 
 type log struct {
@@ -68,6 +71,8 @@ type result struct {
 	Message      message       `json:"message"`
 	Locations    []location    `json:"locations"`
 	Suppressions []suppression `json:"suppressions,omitempty"`
+	// PartialFingerprints carry the baseline fingerprint, which does not move with line numbers
+	PartialFingerprints map[string]string `json:"partialFingerprints,omitempty"`
 	// BaselineState is new or unchanged when the scan used a baseline file
 	BaselineState string `json:"baselineState,omitempty"`
 }
@@ -189,7 +194,8 @@ func Write(w io.Writer, res *model.ScanResult, set *rules.Set) error {
 	}
 
 	results := []result{}
-	for _, f := range res.Findings {
+	fps := baseline.Fingerprints(res.Findings)
+	for i, f := range res.Findings {
 		if f.Level == model.LevelOK {
 			continue
 		}
@@ -216,6 +222,8 @@ func Write(w io.Writer, res *model.ScanResult, set *rules.Set) error {
 			Level:     Level(f.ReportLevel()),
 			Message:   message{text},
 			Locations: []location{{PhysicalLocation: loc}},
+			//its own key: GitHub's upload still adds primaryLocationLineHash next to it
+			PartialFingerprints: map[string]string{fingerprintKey: fps[i]},
 		}
 		if f.Suppressed {
 			kind := "inSource"

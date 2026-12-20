@@ -189,6 +189,10 @@ func (b *builder) algorithm(name, primitive string, bits int) string {
 	}
 	ref := "crypto/algorithm/" + slug(display)
 	ap := &algProp{Primitive: cdxPrimitive(primitive, display), NISTLevel: nistLevel(display)}
+	//a hybrid key exchange (X25519MLKEM768) combines two: CycloneDX names that a combiner, family ML-KEM in 1.7
+	if hybridName.MatchString(strings.ToLower(display)) && (ap.Primitive == "kem" || ap.Primitive == "key-agree" || ap.Primitive == "other") {
+		ap.Primitive = "combiner"
+	}
 	if bits > 0 {
 		ap.ParameterSet = strconv.Itoa(bits)
 	}
@@ -842,12 +846,12 @@ var families = []struct {
 
 var hybridName = regexp.MustCompile(`(x25519|x448|secp|p-?256|p-?384).*ml-?kem|ml-?kem.*(x25519|nistp|secp)`)
 
-// familyOf is the CycloneDX 1.7 algorithmFamily of an algorithm name; RSA without a padding is a
-// signature family only when the primitive says so
+// familyOf is the CycloneDX 1.7 algorithmFamily of an algorithm name (ML-KEM for the hybrids, the post-quantum half
+// that makes them count); RSA without a padding is a signature family only when the primitive says so
 func familyOf(name, primitive string) string {
 	l := strings.ToLower(name)
 	if hybridName.MatchString(l) {
-		return ""
+		return "ML-KEM"
 	}
 	for _, f := range families {
 		if f.re.MatchString(l) {

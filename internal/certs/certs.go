@@ -155,6 +155,20 @@ func Findings(c *x509.Certificate, loc model.Location, what string, now time.Tim
 	return out
 }
 
+// belowCNSA1Note ends the text of a classic key that is not even CNSA 1.0, the interim NSA's advisory PP-26-4956 (December 2026) names until the CNSA 2.0 algorithms can be used
+const belowCNSA1Note = "; for US national security systems it is also below CNSA 1.0 (P-384, RSA 3072+), the interim NSA asks for there until ML-DSA-87 or ML-KEM-1024 can be used"
+
+// belowCNSA1 reports whether a classic key is below CNSA 1.0: curves other than P-384 and P-521, RSA under 3072 bits
+func belowCNSA1(alg string, bits int) bool {
+	switch {
+	case alg == "RSA":
+		return bits < 3072
+	case alg == "ECDSA P-384", alg == "ECDSA P-521", alg == "ECDH P-384", alg == "ECDH P-521":
+		return false
+	}
+	return strings.HasPrefix(alg, "ECDSA") || strings.HasPrefix(alg, "ECDH") || alg == "Ed25519" || alg == "X25519" || alg == "Ed448" || alg == "X448"
+}
+
 type keyGrade struct {
 	id, alg, desc, fix string
 	level              model.Level
@@ -171,14 +185,20 @@ func gradeKey(alg string, bits int, what string) (keyGrade, bool) {
 		if model.WeakKeySize(alg, bits) {
 			desc += ", and under 2048 bits it is weak today"
 			level = model.LevelHigh
+		} else if belowCNSA1(alg, bits) {
+			desc += belowCNSA1Note
 		}
 		return keyGrade{"key-rsa", "RSA", desc, "Plan ML-DSA-87 once your CA and clients support it; until then use RSA 3072+ or ECDSA P-384 with short lifetimes.", level, bits}, true
 	case alg == "DSA":
 		return keyGrade{"key-dsa", "DSA", fmt.Sprintf("%s has a DSA key: quantum-vulnerable, and DSA is no longer approved for new signatures", w),
 			"Replace it with an ECDSA P-384 or RSA 3072+ key now, and plan ML-DSA-87.", model.LevelHigh, bits}, true
 	case strings.HasPrefix(alg, "ECDSA"), alg == "Ed25519", alg == "X25519", alg == "Ed448", alg == "X448":
-		return keyGrade{"key-ecc", alg, fmt.Sprintf("%s has an %s key: quantum-vulnerable", w, alg),
-			"Plan ML-DSA-87 (signatures) or ML-KEM-1024 (key exchange) once your software supports it; keep keys easy to rotate.", model.LevelCritical, 0}, true
+		desc, fix := fmt.Sprintf("%s has an %s key: quantum-vulnerable", w, alg), "Plan ML-DSA-87 (signatures) or ML-KEM-1024 (key exchange) once your software supports it; keep keys easy to rotate."
+		if belowCNSA1(alg, bits) {
+			desc += belowCNSA1Note
+			fix += " Where CNSA applies, P-384 is the interim until then."
+		}
+		return keyGrade{"key-ecc", alg, desc, fix, model.LevelCritical, 0}, true
 	case alg == "ML-DSA-87":
 		return keyGrade{"key-mldsa-cnsa2", alg, fmt.Sprintf("%s uses ML-DSA-87, the CNSA 2.0 signature", w), "", model.LevelOK, 0}, true
 	case strings.HasPrefix(alg, "ML-DSA"):

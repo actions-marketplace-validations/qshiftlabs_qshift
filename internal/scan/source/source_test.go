@@ -73,6 +73,8 @@ func TestCorpus(t *testing.T) {
 		"c/openssl_sample.c:16 c-openssl-pq-below-cnsa2",
 		"c/openssl_sample.c:17 c-openssl-pq-cnsa2",
 		"c/openssl_sample.c:18 c-openssl-pq-below-cnsa2",
+		"c/openssl_sample.c:20 c-openssl-groups-pq-removed",
+		"c/openssl_sample.c:21 c-openssl-pq-cnsa2",
 		"c/sodium_pq.c:5 c-sodium-xwing",
 		"c/sodium_pq.c:6 c-own-mlkem-below-cnsa2",
 		"c/sodium_pq.c:7 c-sodium-mldsa44",
@@ -98,6 +100,10 @@ func TestCorpus(t *testing.T) {
 		"conf/openssl.cnf:4 conf-groups-no-pq",
 		"conf/openssl.cnf:7 conf-openssl-weak-digest",
 		"conf/openssl.cnf:10 conf-openssl-small-rsa 1024",
+		"conf/openssl.cnf:14 conf-groups-pq-removed",
+		"conf/openssl.cnf:15 conf-groups-pq-cnsa2",
+		"conf/openssl.cnf:16 conf-groups-pq-removed",
+		"conf/openssl.cnf:17 conf-groups-pq-below-cnsa2",
 		"conf/postfix/main.cf:1 conf-tls-old",
 		"conf/ssh/ssh_config.d/pq.conf:2 conf-ssh-kex-mlkem768",
 		"conf/ssh/sshd_config:2 conf-ssh-kex-no-pq",
@@ -808,6 +814,12 @@ var ruleCases = []ruleCase{
 	{"c openssl own declarations", "evp.h", "c", "#include <openssl/evp.h>\nOPENSSL_EXPORT const EVP_MD *EVP_md5(void);\nconst EVP_CIPHER *EVP_des_ede3(void)\nOPENSSL_EXPORT void DES_ede3_cbc_encrypt(const uint8_t *in,\nint MD5_Init(MD5_CTX *c)\n", nil, ""},
 	{"c openssl md5 call", "a.c", "c", "#include <openssl/evp.h>\nconst EVP_MD *md = EVP_md5();\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
 	{"c openssl int result of a call", "a.c", "c", "#include <openssl/md5.h>\nint r = MD5_Init(&c);\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c md5 under #if 0", "a.c", "c", "#include <openssl/evp.h>\n#if 0\nconst EVP_MD *md = EVP_md5();\n#endif\n", nil, ""},
+	{"c md5 under nested #if 0", "a.c", "c", "#include <openssl/evp.h>\n#if 0 /* old */\n#ifdef HAVE_MD5\nconst EVP_MD *md = EVP_md5();\n#endif\n#else\nint x = 1;\n#endif\n", nil, ""},
+	{"c md5 in the #else of #if 0", "a.c", "c", "#include <openssl/evp.h>\n#if 0\nint x = 1;\n#else\nconst EVP_MD *md = EVP_md5();\n#endif\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c md5 in the #else of #if 1", "a.c", "c", "#include <openssl/evp.h>\n#if (1)\nint x = 1;\n#else\nconst EVP_MD *md = EVP_md5();\n#endif\n", nil, ""},
+	{"c md5 after #if 0 ends", "a.c", "c", "#include <openssl/evp.h>\n#if 0\nint x = 1;\n#endif\nconst EVP_MD *md = EVP_md5();\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c md5 under a build switch", "a.c", "c", "#include <openssl/evp.h>\n#ifdef LEGACY\nconst EVP_MD *md = EVP_md5();\n#endif\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
 	{"cs hash comparison", "A.cs", "csharp", "using System.Security.Cryptography;\nif (hashAlgorithm != HashAlgorithmName.SHA1) { throw new X(); }\n", nil, ""},
 	{"cs sha1 for a signature", "A.cs", "csharp", "using System.Security.Cryptography;\nrsa.SignData(d, HashAlgorithmName.SHA1, p);\n", []string{"cs-weak-hash"}, model.LevelHigh},
 	{"shell random nonce note", "a.sh", "shell", "NONCE=$RANDOM$RANDOM\n", []string{"shell-insecure-random-nonce"}, ""},
@@ -899,6 +911,7 @@ var ruleCases = []ruleCase{
 	{"c tls12 cap", "a.c", "c", "#include <openssl/ssl.h>\nSSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION);\n", []string{"c-openssl-tls12-cap"}, model.LevelCritical},
 	{"c slh-dsa", "a.c", "c", "#include <openssl/evp.h>\nEVP_PKEY_CTX_new_from_name(NULL, \"SLH-DSA-SHA2-256s\", NULL);\n", []string{"c-openssl-slh-dsa"}, model.LevelMedium},
 	{"c liboqs kyber", "a.c", "c", "#include <oqs/oqs.h>\nOQS_KEM_new(OQS_KEM_alg_kyber_1024);\n", []string{"c-liboqs-kyber"}, model.LevelMedium},
+	{"c wolfssl 5.9 hybrid groups", "a.c", "c", "#include <wolfssl/ssl.h>\nwolfSSL_UseKeyShare(ssl, WOLFSSL_X25519MLKEM768);\nwolfSSL_UseKeyShare(ssl, WOLFSSL_SECP384R1MLKEM1024);\nwolfSSL_UseKeyShare(ssl, WOLFSSL_MLKEM1024X448);\n", []string{"c-wolfssl-pq-below-cnsa2", "c-wolfssl-pq-cnsa2", "c-wolfssl-pq-cnsa2"}, model.LevelMedium},
 	{"c wolfssl kyber1024", "a.c", "c", "#include <wolfssl/ssl.h>\nwolfSSL_UseKeyShare(ssl, KYBER1024);\n", []string{"c-wolfssl-kyber"}, model.LevelMedium},
 	{"rust oqs kyber", "a.rs", "rust", "use oqs::kem;\nlet k = kem::Kem::new(kem::Algorithm::Kyber1024)?;\n", []string{"rust-oqs-kyber"}, model.LevelMedium},
 	{"php md5", "a.php", "php", "<?php\n$etag = md5($body);\n", []string{"php-weak-hash"}, model.LevelHigh},
@@ -1247,6 +1260,43 @@ func TestConstants(t *testing.T) {
 		}
 		if strings.Join(ids, ",") != strings.Join(c.want, ",") {
 			t.Errorf("%s: rules %v, want %v", c.name, ids, c.want)
+		}
+	}
+}
+
+func TestDeadCodeLines(t *testing.T) {
+	src := []string{
+		"#if 0",            //0 directive
+		"md5();",           //1 dead
+		"#if X",            //2 nested, still dead
+		"md5();",           //3 dead
+		"#endif",           //4
+		"#elif HAVE_SHA",   //5 depends on the build
+		"sha();",           //6 code
+		"#else",            //7
+		"none();",          //8 code: the #elif may not hold
+		"#endif",           //9
+		"#if 1",            //10
+		"a();",             //11 code
+		"#elifdef Y",       //12 never reached
+		"b();",             //13 dead
+		"#else",            //14
+		"c();",             //15 dead
+		"#endif",           //16
+		"/*",               //17 block comment
+		"#if 0",            //18 inside the comment: not a directive
+		"*/",               //19
+		"d();",             //20 code
+		"#  if false // x", //21
+		"e();",             //22 dead
+		"#  endif",         //23
+		"f();",             //24 code
+	}
+	want := []bool{true, true, true, true, true, true, false, true, false, true, true, false, true, true, true, true, true, true, true, true, false, true, true, true, false}
+	got := commentLines("c", src)
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("line %d %q: comment %v, want %v", i, src[i], got[i], want[i])
 		}
 	}
 }
