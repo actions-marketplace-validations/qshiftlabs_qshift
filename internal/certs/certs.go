@@ -156,7 +156,7 @@ func Findings(c *x509.Certificate, loc model.Location, what string, now time.Tim
 }
 
 // belowCNSA1Note ends the text of a classic key that is not even CNSA 1.0, the interim NSA's advisory PP-26-4956 (December 2026) names until the CNSA 2.0 algorithms can be used
-const belowCNSA1Note = ", and below CNSA 1.0 too (ECDSA or ECDH P-384, RSA 3072+), the interim NSA asks for until ML-DSA-87 or ML-KEM-1024 can be used"
+const belowCNSA1Note = "; for US national security systems it is also below CNSA 1.0 (P-384, RSA 3072+), the interim NSA asks for there until ML-DSA-87 or ML-KEM-1024 can be used"
 
 // belowCNSA1 reports whether a classic key is below CNSA 1.0: curves other than P-384 and P-521, RSA under 3072 bits
 func belowCNSA1(alg string, bits int) bool {

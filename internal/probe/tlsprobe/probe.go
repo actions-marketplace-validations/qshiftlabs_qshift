@@ -230,9 +230,14 @@ func Probe(addr string, opts Options) (*Result, error) {
 			res.WeakCipher = weakSuites[r.cipherSuite]
 		}
 	})
-	//CNSA 1.0 and 2.0 both ask for AES-256: TLS_AES_256_GCM_SHA384 offered alone
+	//CNSA 1.0 and 2.0 both ask for AES-256: TLS_AES_256_GCM_SHA384 offered alone, with every group so a server
+	//that takes only ML-KEM-1024 still answers (the empty key share brings a HelloRetryRequest that names the suite)
+	allGroups := make([]uint16, len(Groups))
+	for i, g := range Groups {
+		allGroups[i] = g.ID
+	}
 	wg.Go(func() {
-		r, err := exchange(addr, hello{host: opts.ServerName, tls13: true, groups: classicGroups, suites: []uint16{suiteAES256}})
+		r, err := exchange(addr, hello{host: opts.ServerName, tls13: true, groups: allGroups, suites: []uint16{suiteAES256}})
 		mu.Lock()
 		defer mu.Unlock()
 		note(err)
@@ -261,6 +266,9 @@ func Probe(addr string, opts Options) (*Result, error) {
 		})
 	}
 	wg.Wait()
+	if !res.versions[VersionTLS13] {
+		res.AES256 = nil
+	}
 	for i, ok := range supported {
 		if ok {
 			res.Groups = append(res.Groups, Groups[i])
