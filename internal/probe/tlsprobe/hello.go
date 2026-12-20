@@ -68,6 +68,9 @@ var rsaKexSuites = []uint16{0x009c, 0x009d, 0x002f, 0x0035, 0x003c, 0x003d}
 
 var tls13Suites = []uint16{0x1301, 0x1302, 0x1303}
 
+// suiteAES256 is TLS_AES_256_GCM_SHA384
+const suiteAES256 = 0x1302
+
 // Cipher suites broken today: RC4, 3DES, single DES, export and NULL (no encryption).
 var weakSuites = map[uint16]string{
 	0x0004: "RC4", 0x0005: "RC4", 0xc007: "RC4", 0xc011: "RC4",

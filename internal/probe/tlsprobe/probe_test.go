@@ -593,3 +593,25 @@ func TestCheckBackendsMixed(t *testing.T) {
 		t.Fatalf("same backends: %+v", two)
 	}
 }
+
+func TestProbeAES256(t *testing.T) {
+	addr := serve(t, &tls.Config{Certificates: []tls.Certificate{selfSigned(t)}})
+	now := time.Now()
+	r, err := Probe(addr, Options{Timeout: 3 * time.Second, ServerName: "probe.test", Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.AES256 == nil || !*r.AES256 || slices.Contains(ruleIDs(r.Findings(now)), "tls-cipher-below-cnsa2") {
+		t.Errorf("Go server accepts every TLS 1.3 suite: AES256 %v, findings %v", r.AES256, ruleIDs(r.Findings(now)))
+	}
+	//Go servers cannot turn TLS 1.3 suites off, so the other side is checked on the result
+	no := false
+	r2 := &Result{versions: map[uint16]bool{VersionTLS13: true}, AES256: &no}
+	if !slices.Contains(ruleIDs(r2.Findings(now)), "tls-cipher-below-cnsa2") {
+		t.Errorf("no AES-256: findings %v", ruleIDs(r2.Findings(now)))
+	}
+	r2.AES256 = nil
+	if slices.Contains(ruleIDs(r2.Findings(now)), "tls-cipher-below-cnsa2") {
+		t.Errorf("unsettled AES-256 test reported: %v", ruleIDs(r2.Findings(now)))
+	}
+}

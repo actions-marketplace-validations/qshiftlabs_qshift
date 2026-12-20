@@ -23,6 +23,7 @@ type sharedCases struct {
 		Profile  string `json:"profile"`
 		Findings []struct {
 			Level      model.Level `json:"level"`
+			RuleID     string      `json:"ruleId"`
 			Algorithm  string      `json:"algorithm"`
 			Endpoint   string      `json:"endpoint"`
 			Suppressed bool        `json:"suppressed"`
@@ -82,7 +83,7 @@ func TestSharedCases(t *testing.T) {
 		t.Run(tc.Name, func(t *testing.T) {
 			var fs []model.Finding
 			for _, f := range tc.Findings {
-				fs = append(fs, model.Finding{Level: f.Level, Algorithm: f.Algorithm, Location: model.Location{Endpoint: f.Endpoint}, Suppressed: f.Suppressed, WaitingOn: f.WaitingOn})
+				fs = append(fs, model.Finding{Level: f.Level, RuleID: f.RuleID, Algorithm: f.Algorithm, Location: model.Location{Endpoint: f.Endpoint}, Suppressed: f.Suppressed, WaitingOn: f.WaitingOn})
 			}
 			s := Summarize(tc.Profile, Apply(tc.Profile, fs))
 			if s.Grade != tc.Grade || s.Counts != tc.Counts {

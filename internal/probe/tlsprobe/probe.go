@@ -88,8 +88,10 @@ type Result struct {
 	// RSAKex is true when the server accepts TLS 1.2 cipher suites with RSA key transport (TLS_RSA_*)
 	RSAKex bool `json:"rsaKeyExchange"`
 	// WeakCipher names the broken cipher family (RC4, 3DES, DES, export, NULL) the server picked when offered only those
-	WeakCipher string   `json:"weakCipher,omitempty"`
-	Notes      []string `json:"notes,omitempty"`
+	WeakCipher string `json:"weakCipher,omitempty"`
+	// AES256 is whether the server accepts TLS_AES_256_GCM_SHA384 in TLS 1.3 when it is the only suite offered, nil when not settled
+	AES256 *bool    `json:"tls13Aes256,omitempty"`
+	Notes  []string `json:"notes,omitempty"`
 	// Software is read from an HTTPS HEAD request; nil when the port does not answer HTTP
 	Software *Software `json:"software,omitempty"`
 	// StartTLS is the protocol the TLS was reached through (mail, PostgreSQL, LDAP, FTP)
@@ -226,6 +228,21 @@ func Probe(addr string, opts Options) (*Result, error) {
 		note(err)
 		if err == nil && !r.alert && r.version >= VersionSSL30 && r.version <= VersionTLS12 {
 			res.WeakCipher = weakSuites[r.cipherSuite]
+		}
+	})
+	//CNSA 1.0 and 2.0 both ask for AES-256: TLS_AES_256_GCM_SHA384 offered alone
+	wg.Go(func() {
+		r, err := exchange(addr, hello{host: opts.ServerName, tls13: true, groups: classicGroups, suites: []uint16{suiteAES256}})
+		mu.Lock()
+		defer mu.Unlock()
+		note(err)
+		switch {
+		case err == nil && !r.alert && r.version == VersionTLS13:
+			ok := r.cipherSuite == suiteAES256
+			res.AES256 = &ok
+		case err == nil && r.alert, err != nil && isRefusal(err):
+			no := false
+			res.AES256 = &no
 		}
 	})
 	supported := make([]bool, len(Groups))
@@ -513,6 +530,11 @@ func (r *Result) Findings(now time.Time) []model.Finding {
 	if r.WeakCipher != "" {
 		add("tls-weak-cipher", model.LevelHigh, r.WeakCipher, "cipher", "Server accepts broken "+r.WeakCipher+" cipher suites, which can be attacked today",
 			"Allow only AES-GCM and ChaCha20 cipher suites (nginx: ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20; Apache: SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20).")
+	}
+	if r.versions[VersionTLS13] && r.AES256 != nil && !*r.AES256 {
+		//counted under the CNSA 2.0 profile only (grade.CNSAOnly): AES-128 is not weak, CNSA asks for AES-256
+		add("tls-cipher-below-cnsa2", model.LevelMedium, "TLS 1.3 without AES-256-GCM", "cipher", "Server does not accept TLS_AES_256_GCM_SHA384 in TLS 1.3, so it uses AES-128 or ChaCha20: fine against attacks today and later, but CNSA 2.0 (and CNSA 1.0 before it) asks for AES-256",
+			"Allow TLS_AES_256_GCM_SHA384 (OpenSSL: Ciphersuites TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256; nginx: ssl_conf_command Ciphersuites ...). Only needed when CNSA applies to you.")
 	}
 	if r.RSAKex {
 		//medium, not critical: current clients always pick ECDHE, and TLS 1.2+ protects that choice from downgrade

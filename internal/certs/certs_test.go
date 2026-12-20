@@ -205,3 +205,24 @@ func TestLifetime(t *testing.T) {
 		t.Errorf("MaxLifetime 2027-03-14 = %d %s", d, from)
 	}
 }
+
+func TestBelowCNSA1(t *testing.T) {
+	for _, c := range []struct {
+		alg   string
+		bits  int
+		below bool
+	}{
+		{"RSA", 2048, true}, {"RSA", 3072, false}, {"RSA", 4096, false},
+		{"ECDSA P-256", 256, true}, {"ECDSA P-384", 384, false}, {"ECDSA P-521", 521, false},
+		{"ECDSA secp256k1", 256, true}, {"Ed25519", 256, true}, {"X25519", 256, true},
+	} {
+		g, _ := gradeKey(c.alg, c.bits, "certificate")
+		if got := strings.Contains(g.desc, "below CNSA 1.0"); got != c.below {
+			t.Errorf("%s %d: below CNSA 1.0 %v, want %v (%s)", c.alg, c.bits, got, c.below, g.desc)
+		}
+	}
+	//RSA under 2048 is weak today: that is the note, not CNSA 1.0
+	if g, _ := gradeKey("RSA", 1024, "certificate"); strings.Contains(g.desc, "CNSA 1.0") || g.level != model.LevelHigh {
+		t.Errorf("RSA-1024: %s", g.desc)
+	}
+}
