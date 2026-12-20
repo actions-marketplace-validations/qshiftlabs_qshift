@@ -97,14 +97,16 @@ finding:
 ---
 id: go-weak-hash
 language: go
-description: MD5 or SHA-1 from crypto/md5 / crypto/sha1 or as a crypto.Hash value
+description: MD4, MD5 or SHA-1 from crypto/md5, crypto/sha1, golang.org/x/crypto/md4 or as a crypto.Hash value
 match:
   requires_import:
     - '"crypto/md5"'
     - '"crypto/sha1"'
     - '"crypto"'
+    - '"golang.org/x/crypto/md4"'
   patterns:
     - '\b(md5|sha1)\.(New|Sum)\s*\('
+    - '\bmd4\.New\s*\('
     #a crypto.Hash value: var digestAlgorithm = crypto.SHA1, rsa.SignPKCS1v15(r, k, crypto.SHA1, h)
     - '\bcrypto\.(MD4|MD5|SHA1)\b'
   not_patterns:
@@ -114,7 +116,7 @@ match:
     - '[=!]=\s*crypto\.(MD4|MD5|SHA1)\b'
     - '\bcrypto\.(MD4|MD5|SHA1)\s*[=!]='
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: high
@@ -131,18 +133,20 @@ finding:
 ---
 id: go-weak-cipher
 language: go
-description: DES, 3DES or RC4 from crypto/des / crypto/rc4
+description: DES, 3DES, RC4 or Blowfish from crypto/des, crypto/rc4 or golang.org/x/crypto/blowfish
 match:
   requires_import:
     - '"crypto/des"'
     - '"crypto/rc4"'
+    - '"golang.org/x/crypto/blowfish"'
   patterns:
     - '\bdes\.(NewCipher|NewTripleDESCipher)\s*\('
     #the constructor stored or passed as a value: var newBlock = des.NewTripleDESCipher
     - '\bdes\.(NewCipher|NewTripleDESCipher)\s*([,;)}\]]|$)'
     - '\brc4\.NewCipher\s*\('
+    - '\bblowfish\.(NewCipher|NewSaltedCipher)\s*\('
 finding:
-  algorithm: DES/3DES/RC4
+  algorithm: DES/3DES/RC4/Blowfish
   primitive: cipher
   level: high
   confidence: high

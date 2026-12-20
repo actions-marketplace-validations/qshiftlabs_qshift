@@ -424,3 +424,74 @@ finding:
   confidence: high
   cnsa2: "Post-quantum, but not a CNSA 2.0 algorithm: CNSA 2.0 key establishment is ML-KEM-1024. HQC is the second KEM NIST chose (2025), as a backup to ML-KEM; its standard (FIPS 207) is not final yet."
   fix: "Fine against quantum attacks. For National Security Systems use ML-KEM-1024; keep HQC as a second KEM next to ML-KEM, not instead of it, until FIPS 207 is final."
+---
+id: java-bouncycastle-weak-hash
+language: java
+description: MD2, MD4, MD5 or SHA-1 with BouncyCastle lightweight digests
+match:
+  requires_import:
+    - "org.bouncycastle"
+  patterns:
+    - '\bnew\s+(MD2|MD4|MD5|SHA1)Digest\s*\('
+finding:
+  algorithm: MD2/MD4/MD5/SHA-1
+  primitive: hash
+  level: high
+  confidence: high
+  cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
+  fix: "Use new SHA384Digest() or new SHA512Digest()."
+  #the hash of an HMAC is not a plain hash use
+  downgrade:
+    pattern: '\bHMac\s*\(\s*new\s+(MD5|SHA1)Digest\s*\('
+    level: info
+    note: "the hash of an HMAC here, which is still safe: shown, not graded"
+---
+id: java-bouncycastle-weak-cipher
+language: java
+description: DES, 3DES, RC4, RC2 or Blowfish with BouncyCastle lightweight engines
+match:
+  requires_import:
+    - "org.bouncycastle"
+  patterns:
+    - '\bnew\s+(DES|DESede|RC4|RC2|Blowfish)Engine\s*\('
+finding:
+  algorithm: DES/3DES/RC4/RC2/Blowfish
+  primitive: cipher
+  level: high
+  confidence: high
+  cnsa2: "Broken or deprecated cipher. CNSA 2.0 cipher: AES-256."
+  fix: "Use AES-256 in GCM mode (GCMBlockCipher.newInstance(AESEngine.newInstance()) with a 32-byte key)."
+---
+id: java-bouncycastle-pq-below-cnsa2
+language: java
+description: ML-KEM-512/768 or ML-DSA-44/65 with BouncyCastle lightweight classes (post-quantum, not the CNSA 2.0 parameter set)
+match:
+  requires_import:
+    - "org.bouncycastle"
+  patterns:
+    - '\bMLKEMParameters\.ml_kem_(512|768)\b'
+    - '\bMLDSAParameters\.ml_dsa_(44|65)(_with_sha512)?\b'
+finding:
+  algorithm: ML-KEM-512/768 or ML-DSA-44/65
+  primitive: kem-or-signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, but CNSA 2.0 allows only ML-KEM-1024 and ML-DSA-87 (NIST IR 8547 accepts these)."
+  fix: "Use MLKEMParameters.ml_kem_1024 and MLDSAParameters.ml_dsa_87 for National Security Systems."
+---
+id: java-bouncycastle-pq-cnsa2
+language: java
+description: ML-KEM-1024 or ML-DSA-87 with BouncyCastle lightweight classes
+match:
+  requires_import:
+    - "org.bouncycastle"
+  patterns:
+    - '\bMLKEMParameters\.ml_kem_1024\b'
+    - '\bMLDSAParameters\.ml_dsa_87(_with_sha512)?\b'
+finding:
+  algorithm: ML-KEM-1024 or ML-DSA-87
+  primitive: kem-or-signature
+  level: ok
+  confidence: high
+  cnsa2: "CNSA 2.0 algorithm."
+  fix: "None needed."

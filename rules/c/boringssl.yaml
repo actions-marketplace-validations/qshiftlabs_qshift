@@ -1,0 +1,65 @@
+id: c-boringssl-pq-below-cnsa2
+language: c
+description: ML-KEM-768 or ML-DSA-44/65 from BoringSSL's own API (openssl/mlkem.h, openssl/mldsa.h)
+match:
+  requires_import:
+    - "openssl/mlkem.h"
+    - "openssl/mldsa.h"
+  patterns:
+    - '\b(MLKEM768|MLDSA44|MLDSA65)_(generate_key|private_key_from_seed|public_from_private|encap|decap|sign|verify)\s*\('
+finding:
+  algorithm: ML-KEM-768 or ML-DSA-44/65
+  primitive: kem-or-signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, but CNSA 2.0 allows only ML-KEM-1024 and ML-DSA-87."
+  fix: "Use MLKEM1024_* and MLDSA87_* for National Security Systems."
+---
+id: c-boringssl-pq-cnsa2
+language: c
+description: ML-KEM-1024 or ML-DSA-87 from BoringSSL's own API
+match:
+  requires_import:
+    - "openssl/mlkem.h"
+    - "openssl/mldsa.h"
+  patterns:
+    - '\b(MLKEM1024|MLDSA87)_(generate_key|private_key_from_seed|public_from_private|encap|decap|sign|verify)\s*\('
+finding:
+  algorithm: ML-KEM-1024 or ML-DSA-87
+  primitive: kem-or-signature
+  level: ok
+  confidence: high
+  cnsa2: "CNSA 2.0 algorithms."
+  fix: "None needed."
+---
+id: c-boringssl-xwing
+language: c
+description: X-Wing (ML-KEM-768 with X25519) from BoringSSL (openssl/xwing.h)
+match:
+  requires_import:
+    - "openssl/xwing.h"
+  patterns:
+    - '\bXWING_(generate_key|private_key_from_seed|public_from_private|encap|decap)\s*\('
+finding:
+  algorithm: X-Wing (ML-KEM-768 + X25519)
+  primitive: kem
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum hybrid, but CNSA 2.0 requires ML-KEM-1024."
+  fix: "Fine for the NIST profile. For CNSA 2.0 use MLKEM1024_* (or SecP384r1MLKEM1024 in TLS)."
+---
+id: c-boringssl-slh-dsa
+language: c
+description: SLH-DSA (FIPS 205) from BoringSSL (openssl/slhdsa.h)
+match:
+  requires_import:
+    - "openssl/slhdsa.h"
+  patterns:
+    - '\bSLHDSA_SHA2_128S_(generate_key|public_from_private|sign|verify|prehash_sign|prehash_verify)\s*\('
+finding:
+  algorithm: SLH-DSA
+  primitive: signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum (FIPS 205), but not a CNSA 2.0 algorithm: CNSA 2.0 signs with ML-DSA-87, and with LMS/XMSS for firmware."
+  fix: "For CNSA 2.0 use MLDSA87_*; SLH-DSA is fine under the NIST profile."
