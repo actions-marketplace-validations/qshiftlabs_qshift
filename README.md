@@ -138,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: qshiftlabs/qshift@v0.2.64
+      - uses: qshiftlabs/qshift@v0.2.65
         with:
           fail-on: high          # fail on weak crypto; critical also fails on RSA/ECC
 ```
@@ -187,7 +187,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.64
+    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.65
     secrets:
       upload-key: ${{ secrets.QSHIFT_KEY }}
 ```
@@ -200,7 +200,7 @@ Add to `.gitlab-ci.yml`:
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/qshiftlabs/qshift/v0.2.64/ci/gitlab/qshift.gitlab-ci.yml
+  - remote: https://raw.githubusercontent.com/qshiftlabs/qshift/v0.2.65/ci/gitlab/qshift.gitlab-ci.yml
 ```
 
 The `qshift` job runs in merge requests and on the default branch. Its findings show in the merge request's Code Quality report, on every GitLab plan; new findings are told from old ones by `--codequality`'s fingerprints, which do not move with line numbers. The HTML, JSON, SARIF, CBOM and Markdown reports are kept as job artifacts. Change the job with variables: `QSHIFT_FAIL_ON` (critical, high or medium), `QSHIFT_PATH`, `QSHIFT_PROFILE`, `QSHIFT_VERSION`, `QSHIFT_ARGS`. Outside the template, `qshift scan --codequality FILE` writes the same report.
@@ -317,7 +317,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v5
-  - uses: qshiftlabs/qshift@v0.2.64
+  - uses: qshiftlabs/qshift@v0.2.65
     with:
       fix-pr: true
 ```
@@ -419,7 +419,7 @@ Patterns work as in `.gitignore`: a name without `/` matches at any depth, `**` 
 ```yaml
 repos:
   - repo: https://github.com/qshiftlabs/qshift
-    rev: v0.2.64
+    rev: v0.2.65
     hooks:
       - id: qshift
 ```
