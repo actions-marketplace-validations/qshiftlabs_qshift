@@ -180,3 +180,42 @@ func TestEffectiveLevels(t *testing.T) {
 		}
 	}
 }
+
+func TestPartialFingerprints(t *testing.T) {
+	set, err := rules.NewSet(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fp := func(line int, extra ...model.Finding) []string {
+		fs := append([]model.Finding{{RuleID: "cs-rsa", Level: model.LevelCritical, Algorithm: "RSA", Location: model.Location{Path: "a/B.cs", Line: line}, Snippet: "RSA.Create(2048)"}}, extra...)
+		var buf bytes.Buffer
+		if err := Write(&buf, &model.ScanResult{Tool: "qshift", Findings: fs}, set); err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			Runs []struct {
+				Results []struct {
+					PartialFingerprints map[string]string `json:"partialFingerprints"`
+				} `json:"results"`
+			} `json:"runs"`
+		}
+		if err := json.Unmarshal(buf.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, r := range doc.Runs[0].Results {
+			out = append(out, r.PartialFingerprints[fingerprintKey])
+		}
+		return out
+	}
+	a, b := fp(8), fp(40)
+	if a[0] == "" || a[0] != b[0] {
+		t.Errorf("a finding that only moved lines gets another fingerprint: %q %q", a[0], b[0])
+	}
+	//an ok finding before it is left out of the results but must not shift the fingerprints
+	ok := model.Finding{RuleID: "go-mlkem", Level: model.LevelOK, Location: model.Location{Path: "z.go", Line: 1}}
+	twice := fp(8, ok, model.Finding{RuleID: "cs-rsa", Level: model.LevelCritical, Algorithm: "RSA", Location: model.Location{Path: "a/B.cs", Line: 9}, Snippet: "RSA.Create(2048)"})
+	if len(twice) != 2 || twice[0] != a[0] || twice[1] == twice[0] {
+		t.Errorf("same snippet twice in a file: %v", twice)
+	}
+}
