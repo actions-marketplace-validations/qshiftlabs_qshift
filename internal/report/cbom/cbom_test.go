@@ -193,8 +193,11 @@ func TestContent(t *testing.T) {
 			t.Errorf("dangling ref %s", r)
 		}
 	}
-	if byName["X25519MLKEM768"].Crypto.Algorithm.Primitive != "kem" {
-		t.Error("hybrid group should be a kem")
+	if byName["X25519MLKEM768"].Crypto.Algorithm.Primitive != "combiner" || byName["mlkem768x25519-sha256"].Crypto.Algorithm.Primitive != "combiner" {
+		t.Error("hybrid TLS group and SSH kex should be combiners")
+	}
+	if byName["x25519"].Crypto.Algorithm.Primitive != "key-agree" || byName["curve25519-sha256"].Crypto.Algorithm.Primitive != "key-agree" {
+		t.Error("classic key exchange should stay key-agree")
 	}
 	if _, ok := byName["ext-info-s"]; ok {
 		t.Error("SSH extension markers are not algorithms")
@@ -266,7 +269,9 @@ func TestFamilies17(t *testing.T) {
 		{"ecdsa-sha2-nistp384", "signature", "ECDSA", "secg/secp384r1"},
 		{"x25519", "key-agree", "ECDH", "other/Curve25519"},
 		{"Ed25519", "signature", "EdDSA", "other/Ed25519"},
-		{"X25519MLKEM768", "kem", "", ""},
+		{"X25519MLKEM768", "combiner", "ML-KEM", ""},
+		{"SecP384r1MLKEM1024", "combiner", "ML-KEM", ""},
+		{"mlkem768x25519-sha256", "combiner", "ML-KEM", ""},
 		{"ML-KEM-1024", "kem", "ML-KEM", ""},
 		{"ML-DSA-87", "signature", "ML-DSA", ""},
 		{"SLH-DSA-SHA2-256s", "signature", "SLH-DSA", ""},
