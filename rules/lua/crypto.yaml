@@ -85,7 +85,7 @@ match:
     #OpenSSL called through the LuaJIT FFI (lua-resty-string's own resty.md5 and resty.sha1)
     - '\bC\.(MD5_Init|MD5|SHA1_Init|SHA1|EVP_md5|EVP_sha1)\s*\('
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: medium
@@ -189,7 +189,7 @@ match:
   patterns:
     - '\bC\.(RSA_generate_key_ex|RSA_generate_key|EC_KEY_new_by_curve_name|EC_KEY_generate_key|DSA_generate_parameters_ex|DSA_generate_key|DH_generate_parameters_ex|DH_generate_key)\s*\('
 finding:
-  algorithm: RSA/ECC/DH (OpenSSL)
+  algorithm: RSA/ECC/DH/DSA (OpenSSL)
   primitive: signature-or-kem
   level: critical
   confidence: high

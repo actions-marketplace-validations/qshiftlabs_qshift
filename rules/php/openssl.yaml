@@ -59,7 +59,7 @@ match:
     - '\bOPENSSL_ALGO_(MD2|MD4|MD5|SHA1)\b'
     - '\bopenssl_(sign|verify)\s*\([^;]*[''"](md5|sha1|md4)[''"]'
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: high
@@ -73,7 +73,7 @@ match:
   patterns:
     - '(?i)\bopenssl_(encrypt|decrypt|seal|open)\s*\([^;]*[''"](des|des3|des-[a-z0-9-]+|rc4[a-z0-9-]*|rc2[a-z0-9-]*|bf-[a-z0-9-]+|bf|idea[a-z0-9-]*|cast5[a-z0-9-]*)[''"]'
 finding:
-  algorithm: DES/3DES/RC4
+  algorithm: DES/3DES/RC4/RC2/Blowfish
   primitive: cipher
   level: high
   confidence: high

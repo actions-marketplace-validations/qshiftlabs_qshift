@@ -33,7 +33,7 @@ match:
     #the enum in libgcrypt's own gcrypt.h that defines the constants (GCRY_MD_MD5 = 1,), not a use
     - '^\s*GCRY_[A-Z0-9_]+\s*=\s*\d+\s*,?\s*(/\*.*)?$'
 finding:
-  algorithm: DES/3DES/RC4/Blowfish
+  algorithm: DES/3DES/RC4/RC2/Blowfish
   primitive: cipher
   level: high
   confidence: high
@@ -52,7 +52,7 @@ match:
     #the enum in libgcrypt's own gcrypt.h that defines the constants (GCRY_MD_MD5 = 1,), not a use
     - '^\s*GCRY_[A-Z0-9_]+\s*=\s*\d+\s*,?\s*(/\*.*)?$'
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: high

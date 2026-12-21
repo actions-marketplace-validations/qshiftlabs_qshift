@@ -13,24 +13,32 @@ type namedAlg struct {
 }
 
 var namedAlgs = []namedAlg{
-	{"Ed25519", regexp.MustCompile(`(?i)ed25519`), []string{"Ed25519", "EdDSA"}},
+	{"Ed25519", regexp.MustCompile(`(?i)ed25519|crypto_sign`), []string{"Ed25519", "EdDSA"}},
 	{"Ed448", regexp.MustCompile(`(?i)ed448`), []string{"Ed448", "EdDSA"}},
-	{"X25519", regexp.MustCompile(`(?i)x25519`), []string{"X25519", "XDH", "ECDH"}},
+	{"EdDSA", regexp.MustCompile(`(?i)eddsa`), []string{"EdDSA"}},
+	{"X25519", regexp.MustCompile(`(?i)x25519|curve25519|montgomery|crypto_box|crypto_kx|crypto_scalarmult`), []string{"X25519", "XDH", "ECDH", "ECIES"}},
 	{"X448", regexp.MustCompile(`(?i)x448`), []string{"X448", "XDH"}},
-	{"ECDSA", regexp.MustCompile(`(?i)ecdsa`), []string{"ECDSA", "EC"}},
-	{"ECDH", regexp.MustCompile(`(?i)ecdh`), []string{"ECDH", "EC"}},
-	{"EC", regexp.MustCompile(`(?i)(^|[^a-z])ec([^a-z]|$)|secp\d|prime256v1|(^|[^a-z])p-?(256|384|521)([^0-9]|$)|elliptic`), []string{"EC"}},
-	{"RSA", regexp.MustCompile(`(?i)rsa`), []string{"RSA"}},
+	{"ECDSA", regexp.MustCompile(`(?i)ecdsa|(^|[^a-z])es(256|384|512)([^0-9]|$)`), []string{"ECDSA", "EC", "ECC"}},
+	{"ECDH", regexp.MustCompile(`(?i)ecdh`), []string{"ECDH", "EC", "ECC"}},
+	{"EC", regexp.MustCompile(`(?i)(^|[^a-z])ec([^a-z]|$)|secp\d|prime256v1|(^|[^a-z])p-?(256|384|521)([^0-9]|$)|elliptic|(^|[^a-z])ec(keypair|key|privatekey|publickey|parameterspec|genparameterspec|point|curve|domainparameters)`), []string{"EC", "ECC"}},
+	{"RSA", regexp.MustCompile(`(?i)rsa|(^|[^a-z])[rp]s(256|384|512)([^0-9]|$)`), []string{"RSA"}},
 	{"DSA", regexp.MustCompile(`(?i)(^|[^a-z]|with)dsa`), []string{"DSA"}},
 	{"DH", regexp.MustCompile(`(?i)(^|[^a-z])dh([^a-z]|$)|diffie`), []string{"DH"}},
 	{"MD5", regexp.MustCompile(`(?i)md5`), []string{"MD5"}},
+	{"MD4", regexp.MustCompile(`(?i)md4`), []string{"MD4"}},
+	{"MD2", regexp.MustCompile(`(?i)md2`), []string{"MD2"}},
 	{"SHA-1", regexp.MustCompile(`(?i)sha[-_]?1([^0-9]|$)`), []string{"SHA-1"}},
-	{"3DES", regexp.MustCompile(`(?i)desede|triple_?des|3des|des[-_]?ede|des[-_]?cbc3`), []string{"3DES"}},
-	{"DES", regexp.MustCompile(`(?i)(^|[^a-z0-9])des([^a-z0-9]|$)`), []string{"DES"}},
+	{"3DES", regexp.MustCompile(`(?i)desede|triple_?des|3des|des3|des[-_]?ede|des[-_]?cbc3`), []string{"3DES"}},
+	{"DES", regexp.MustCompile(`(?i)(^|[^a-z0-9])des([^a-z0-9]|$|engine)`), []string{"DES"}},
 	{"RC4", regexp.MustCompile(`(?i)rc4|arcfour`), []string{"RC4"}},
 	{"RC2", regexp.MustCompile(`(?i)rc2`), []string{"RC2"}},
 	{"Blowfish", regexp.MustCompile(`(?i)blowfish`), []string{"Blowfish"}},
+	{"Falcon", regexp.MustCompile(`(?i)falcon|fn[-_]?dsa`), []string{"Falcon"}},
+	{"SPHINCS+", regexp.MustCompile(`(?i)sphincs|slh[-_]?dsa`), []string{"SPHINCS+"}},
 }
+
+// a qualifier after the names, as in "RSA/ECDSA (JWT)"
+var qualifierRe = regexp.MustCompile(`\s+\([^()]*\)$`)
 
 var (
 	tls10Re = regexp.MustCompile(`(?i)TLS1_VERSION|VersionTLS10|TLSv1([^._0-9]|$)|TLSv1[._]0|TLS_?1[._]0|Tls10|PROTOCOL_TLSv1([^_]|$)`)
@@ -38,7 +46,7 @@ var (
 )
 
 // a more specific name hides the general one it was also matched as
-var hides = map[string][]string{"3DES": {"DES"}, "ECDSA": {"EC"}, "ECDH": {"EC"}, "X25519": {"ECDH", "EC"}}
+var hides = map[string][]string{"3DES": {"DES"}, "ECDSA": {"EC"}, "ECDH": {"EC"}, "X25519": {"ECDH", "EC"}, "Ed25519": {"EdDSA"}, "Ed448": {"EdDSA"}}
 
 var pqFams = []struct {
 	name string
@@ -48,10 +56,29 @@ var pqFams = []struct {
 	{"ML-DSA", regexp.MustCompile(`(?i)ml[-_]?dsa[-_]?(44|65|87)?`)},
 }
 
+// parameter sets below the CNSA 2.0 ones
+var belowSets = map[string]bool{"512": true, "768": true, "44": true, "65": true}
+
+// pqAlts splits "ML-KEM-768/ML-DSA-65" or "ML-KEM-512/768 or ML-DSA-44/65" into its algorithms; a part that
+// is only a number belongs to the one before it
+func pqAlts(group string) []string {
+	var out []string
+	for _, alt := range strings.Split(group, " or ") {
+		for _, p := range strings.Split(alt, "/") {
+			if len(out) > 0 && strings.Trim(p, "0123456789") == "" {
+				out[len(out)-1] += "/" + p
+				continue
+			}
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // narrowPQ turns "ML-KEM-1024 or ML-DSA-87" into the one the line uses, with its parameter set when the line shows it
 func narrowPQ(group, line string) string {
 	hit, name, set := "", "", ""
-	for _, alt := range strings.Split(group, " or ") {
+	for _, alt := range pqAlts(group) {
 		fam := -1
 		for i, f := range pqFams {
 			if strings.Contains(alt, f.name) {
@@ -77,9 +104,13 @@ func narrowPQ(group, line string) string {
 	if hit == "" {
 		return group
 	}
-	//only a parameter set the rule itself lists, e.g. 44 in "ML-DSA-44/65"
-	if set != "" && strings.Contains(hit, set) {
+	//only a parameter set the rule itself lists, e.g. 44 in "ML-DSA-44/65", or for a rule about the sets below
+	//CNSA 2.0 another of those
+	if set != "" && (strings.Contains(hit, set) || belowSets[set] && belowSets[hit[strings.LastIndex(hit, "-")+1:]]) {
 		return name + "-" + set
+	}
+	if set != "" && !strings.Contains(hit, set) {
+		return group
 	}
 	return hit
 }
@@ -91,6 +122,9 @@ func narrowAlgorithm(group, line string) string {
 	}
 	if !strings.Contains(group, "/") {
 		return group
+	}
+	if strings.HasPrefix(group, "ML-KEM-") || strings.HasPrefix(group, "ML-DSA-") {
+		return narrowPQ(group, line)
 	}
 	if group == "TLS 1.0/1.1" {
 		v10, v11 := tls10Re.MatchString(line), tls11Re.MatchString(line)
@@ -105,7 +139,7 @@ func narrowAlgorithm(group, line string) string {
 		return group
 	}
 	opts := map[string]bool{}
-	for _, o := range strings.Split(group, "/") {
+	for _, o := range strings.Split(qualifierRe.ReplaceAllString(group, ""), "/") {
 		opts[o] = true
 	}
 	found := map[string]bool{}

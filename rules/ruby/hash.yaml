@@ -27,7 +27,7 @@ match:
     - '\bDigest::(MD4|MD5|SHA1)\s*[=!]='
     - '^\s*raise\b[^"'']*["''][^"'']*Digest::(MD4|MD5|SHA1)\b'
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: medium

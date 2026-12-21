@@ -85,7 +85,7 @@ match:
     #a declaration or definition of the function itself (the library's own headers and source), not a call
     - '^\s*((OPENSSL_EXPORT|OPENSSL_DEPRECATED|OSSL_DEPRECATEDIN_\w+|DEPRECATEDIN_\w+|extern|static)\s+)*(const\s+)?(void|int|EVP_MD|EVP_CIPHER|unsigned\s+char)\s*\*?\s*(EVP_\w+|DES_\w+|RC4\w*|BF_\w+|MD[45]\w*|SHA1\w*)\s*\('
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: high
@@ -107,7 +107,7 @@ match:
     #a declaration or definition of the function itself (the library's own headers and source), not a call
     - '^\s*((OPENSSL_EXPORT|OPENSSL_DEPRECATED|OSSL_DEPRECATEDIN_\w+|DEPRECATEDIN_\w+|extern|static)\s+)*(const\s+)?(void|int|EVP_MD|EVP_CIPHER|unsigned\s+char)\s*\*?\s*(EVP_\w+|DES_\w+|RC4\w*|BF_\w+|MD[45]\w*|SHA1\w*)\s*\('
 finding:
-  algorithm: DES/3DES/RC4
+  algorithm: DES/3DES/RC2/RC4/Blowfish
   primitive: block-cipher
   level: high
   confidence: high

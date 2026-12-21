@@ -13,7 +13,7 @@ match:
     - '(<<)?"((RS|PS|ES)(256|384|512)K?|EdDSA|Ed25519)"(>>)?'
     - '\b(jose_jwk[:.]|JOSE\.JWK\.)generate_key\(\s*\{\s*:?(rsa|ec|okp)\b'
 finding:
-  algorithm: RSA/ECDSA (JWT)
+  algorithm: RSA/ECDSA/EdDSA (JWT)
   primitive: signature
   level: critical
   confidence: medium

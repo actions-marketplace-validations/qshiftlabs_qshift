@@ -25,7 +25,7 @@ match:
     - '\bcrypto[:.]hash\(\s*:?(md4|md5|sha)\s*,[^)]*(?i:pass|pwd|secret)'
     - '\berlang[:.]md5\([^)]*(?i:pass|pwd|secret)'
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: medium
@@ -85,7 +85,7 @@ match:
   patterns:
     - '\bcrypto[:.](crypto_one_time|crypto_init|crypto_dyn_iv_init|block_encrypt|block_decrypt|stream_init)\(\s*:?(des_\w+|des3_\w+|des_ede3\w*|rc4|rc2_cbc|blowfish_\w+|bf_\w+)\s*,'
 finding:
-  algorithm: DES/3DES/RC4
+  algorithm: DES/3DES/RC4/RC2/Blowfish
   primitive: cipher
   level: high
   confidence: high

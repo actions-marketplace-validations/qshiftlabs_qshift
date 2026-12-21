@@ -74,7 +74,7 @@ match:
     - '\bMessageDigest::(md4|md5|sha1)\s*\('
     - '\bsha::(sha1|Sha1)\b'
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: high
@@ -90,7 +90,7 @@ match:
   patterns:
     - '\bCipher::(des_\w+|rc4|rc4_\w+|bf_\w+)\s*\('
 finding:
-  algorithm: DES/3DES/RC4
+  algorithm: DES/3DES/RC4/Blowfish
   primitive: cipher
   level: high
   confidence: high

@@ -108,7 +108,7 @@ match:
   patterns:
     - '\bAlgorithm::((RS|PS|ES)(256|384|512)|EdDSA)\b'
 finding:
-  algorithm: RSA/ECDSA (JWT)
+  algorithm: RSA/ECDSA/EdDSA (JWT)
   primitive: signature
   level: critical
   confidence: medium

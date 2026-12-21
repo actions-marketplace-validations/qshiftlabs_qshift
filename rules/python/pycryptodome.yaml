@@ -49,3 +49,20 @@ finding:
   confidence: high
   cnsa2: "Broken or deprecated cipher. CNSA 2.0 cipher: AES-256."
   fix: "Use AES-256 in GCM mode (AES.new(key32, AES.MODE_GCM))."
+---
+id: py-pycryptodome-weak-hash
+language: python
+description: MD2, MD4, MD5 or SHA-1 with PyCryptodome / PyCrypto
+match:
+  requires_import:
+    - "Crypto.Hash"
+    - "Cryptodome.Hash"
+  patterns:
+    - '\b(MD2|MD4|MD5|SHA1|SHA)\.new\s*\('
+finding:
+  algorithm: MD2/MD4/MD5/SHA-1
+  primitive: hash
+  level: high
+  confidence: high
+  cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
+  fix: "Use SHA384.new() or SHA512.new() from Crypto.Hash."

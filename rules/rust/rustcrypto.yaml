@@ -82,7 +82,7 @@ match:
     - '\b(Md4|Md5|Sha1)::(new|digest|new_with_prefix|from)\s*\('
     - '\bmd5::compute\s*\('
 finding:
-  algorithm: MD5/SHA-1
+  algorithm: MD4/MD5/SHA-1
   primitive: hash
   level: high
   confidence: high

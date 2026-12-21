@@ -68,7 +68,7 @@ match:
   patterns:
     - '(?i)^\s*Ciphers\s+([^\s\-#][^#]*[\s,])?[+^]?(3des-cbc|arcfour(128|256)?|blowfish-cbc|cast128-cbc|des-cbc)\b'
 finding:
-  algorithm: DES/3DES/RC4
+  algorithm: DES/3DES/RC4/Blowfish
   primitive: block-cipher
   level: high
   confidence: high

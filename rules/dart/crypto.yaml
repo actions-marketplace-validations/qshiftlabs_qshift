@@ -114,7 +114,7 @@ match:
     - '\b(DESedeEngine|DESEngine|RC4Engine|RC2Engine|BlowfishEngine)\('
     - '\b(BlockCipher|StreamCipher|PaddedBlockCipher)\(\s*[''"](DESede|DES|RC4|RC2|Blowfish)\b'
 finding:
-  algorithm: DES/3DES/RC4/Blowfish
+  algorithm: DES/3DES/RC4/RC2/Blowfish
   primitive: block-cipher
   level: high
   confidence: high

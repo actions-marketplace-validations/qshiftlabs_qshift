@@ -51,7 +51,7 @@ match:
     - '\bPSA_ALG_(MD5|SHA_1)\b'
     - '\bPSA_KEY_TYPE_DES\b'
 finding:
-  algorithm: MD5/SHA-1/DES
+  algorithm: MD5/SHA-1/DES/3DES
   primitive: hash-or-cipher
   level: high
   confidence: high
