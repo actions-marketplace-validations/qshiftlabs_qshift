@@ -1,0 +1,57 @@
+# Example rule file for an in-house crypto library (an invented one called acme_seal).
+# Test it with:  qshift rules test --rules docs/examples/rules
+# Use it with:   qshift scan --rules docs/examples/rules .
+id: acme-seal-rsa-key
+language: python
+description: RSA key made with acme_seal, the company's own crypto wrapper
+match:
+  library: acme_seal
+  calls:
+    - acme_seal.keys.new_rsa
+finding:
+  algorithm: RSA
+  primitive: signature
+  level: critical
+  confidence: high
+  fix: "Use acme_seal.keys.new_mldsa (ML-DSA-87) once the wrapper offers it; ask the platform team."
+examples:
+  finds:
+    - |
+      from acme_seal import keys
+      key = keys.new_rsa(3072)
+    - |
+      import acme_seal
+      key = acme_seal.keys.new_rsa(bits=4096)
+  skips:
+    - |
+      from other_seal import keys
+      key = keys.new_rsa(3072)
+    - |
+      from acme_seal import keys
+      key = keys.new_mldsa()
+---
+id: acme-seal-java-rsa-signer
+language: java
+description: RsaSigner of the company's Java wrapper com.acme.seal
+match:
+  library: com.acme.seal
+  calls:
+    - com.acme.seal.RsaSigner
+finding:
+  algorithm: RSA
+  primitive: signature
+  level: critical
+  confidence: high
+  fix: "Use com.acme.seal.MlDsaSigner (ML-DSA-87)."
+examples:
+  finds:
+    - |
+      import com.acme.seal.RsaSigner;
+      Signer s = new RsaSigner(key);
+    - |
+      import com.acme.seal.*;
+      Signer s = new com.acme.seal.RsaSigner(key);
+  skips:
+    - |
+      import com.acme.seal.MlDsaSigner;
+      Signer s = new MlDsaSigner(key);

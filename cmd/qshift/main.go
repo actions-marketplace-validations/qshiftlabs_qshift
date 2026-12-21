@@ -70,6 +70,8 @@ Usage:
                                (TLS, port 443 by default), ssh://host[:port],
                                mail through STARTTLS: smtp://, imap://, pop3://host[:port]
   qshift rules list [flags]    list rules
+  qshift rules test [--rules DIR]
+                               run the examples in rule files (your own with --rules)
   qshift explain RULE-ID       what a finding means and how to fix it
   qshift deadlines [--where TEXT] [--kind KIND] [--all] [--format json]
                                post-quantum dates of governments, standards bodies and vendors
@@ -680,8 +682,11 @@ func writeFile(path string, fn func(io.Writer) error) error {
 }
 
 func cmdRules(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "test" {
+		return cmdRulesTest(args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "list" {
-		fmt.Fprintln(stderr, "usage: qshift rules list [--rules dir] [--language name]")
+		fmt.Fprintln(stderr, "usage: qshift rules list [--rules dir] [--language name]\n       qshift rules test [--rules dir]")
 		return exitError
 	}
 	fs := flag.NewFlagSet("rules list", flag.ContinueOnError)
@@ -708,6 +713,54 @@ func cmdRules(args []string, stdout, stderr io.Writer) int {
 	}
 	tw.Flush()
 	fmt.Fprintf(stdout, "%d rules\n", n)
+	return exitOK
+}
+
+// cmdRulesTest runs the examples of the rules in --rules, or of the built-in rules without it
+func cmdRulesTest(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("rules test", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	rulesDir := fs.String("rules", "", "folder with the rule files (*.yaml) to test; without it the built-in rules")
+	if _, err := parseInterspersed(fs, args); err != nil {
+		return exitError
+	}
+	set, err := loadRules(*rulesDir)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitError
+	}
+	list := set.All()
+	if *rulesDir != "" {
+		//only the rules of that folder; loadRules above checked them against the built-in ids
+		if list, err = rules.Load(os.DirFS(*rulesDir)); err != nil {
+			fmt.Fprintln(stderr, err)
+			return exitError
+		}
+	}
+	tested, failed, without := 0, 0, 0
+	for _, r := range list {
+		res := source.CheckExamples(r)
+		if res == nil {
+			without++
+			if *rulesDir != "" {
+				fmt.Fprintf(stdout, "no examples  %s (%s)\n", r.ID, r.Source)
+			}
+			continue
+		}
+		tested++
+		if len(res.Failures) == 0 {
+			fmt.Fprintf(stdout, "ok    %s (%d finds, %d skips)\n", r.ID, res.Finds, res.Skips)
+			continue
+		}
+		failed++
+		for _, f := range res.Failures {
+			fmt.Fprintf(stdout, "FAIL  %s (%s): %s\n", r.ID, r.Source, strings.TrimRight(f, "\n"))
+		}
+	}
+	fmt.Fprintf(stdout, "%d rules tested, %d failed, %d without examples\n", tested, failed, without)
+	if failed > 0 {
+		return exitFindings
+	}
 	return exitOK
 }
 

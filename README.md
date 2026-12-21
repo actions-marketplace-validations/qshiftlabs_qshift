@@ -41,7 +41,7 @@ qshift scan app.tar                # a container image saved with docker save or
   --fail-on-partial                # exit 1 when code in a language without rules was found or files could not be read
   --write-baseline FILE            # record today's findings (commit the file)
   --baseline FILE                  # findings in FILE do not count for --fail-on: CI fails only on new ones
-  --rules ./my-rules               # extra YAML rules
+  --rules ./my-rules               # extra YAML rules, e.g. for your company's own crypto library (docs/rules.md)
   --no-gitignore                   # also scan what .gitignore excludes (build output, bundles, caches)
   --staged                         # only the files staged for the next commit (git), for a pre-commit hook
   --tests                          # also scan test and example code (the folders and files below); its findings are shown, marked "test or example code", but not graded
@@ -62,6 +62,7 @@ qshift fix [path] [--write]        # rewrite weak TLS lines in server configs (s
 qshift diff OLD.json NEW.json      # what is new, what is fixed, better or worse (--fail-on LEVEL for new findings)
 qshift logs access.log [more.gz]   # which TLS groups the clients got (nginx $ssl_curve): post-quantum share, classic clients (see Access logs)
 qshift rules list [--language python]
+qshift rules test --rules ./my-rules # run the examples in your own rule files (docs/rules.md)
 qshift serve --listen 127.0.0.1:8080 # plain HTTP service the website's free server check calls; put TLS in front of it
   --ports 443,8443,22 --max 4      # needs QSHIFT_PROBE_TOKEN; GET /v1/probe?target=HOST&profile=cnsa2
   --timeout 6s --allow-private     # per connection; --allow-private also checks private addresses (test servers only)

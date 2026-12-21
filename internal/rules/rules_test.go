@@ -131,3 +131,38 @@ func TestGateAndKeySize(t *testing.T) {
 		t.Error("key size")
 	}
 }
+
+func TestCalls(t *testing.T) {
+	body := "id: x\nlanguage: python\nmatch: {library: acme_seal, calls: [acme_seal.keys.new_rsa, 'acme::Signer::new']}\nfinding: {algorithm: RSA, level: critical}\n"
+	rs, err := Load(fstest.MapFS{"r.yaml": {Data: []byte(body)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := rs[0]
+	if !r.Gate([]byte("from acme_seal import keys")) || r.Gate([]byte("from other import keys")) {
+		t.Error("library gate")
+	}
+	for _, line := range []string{"k = keys.new_rsa(2048)", "k = acme_seal.keys.new_rsa (2048)", "k = new_rsa(2048)", "s = Signer::new(k)", "s = acme::Signer::new(k)"} {
+		if r.MatchLine(line) < 0 {
+			t.Errorf("should match: %s", line)
+		}
+	}
+	if at := r.MatchLine("k = keys.new_rsa(2048)"); at != 4 {
+		t.Errorf("column of the call: %d", at)
+	}
+	for _, line := range []string{"k = other.new_rsa(2048)", "k = my_new_rsa(2048)", "k = keys.new_rsa_pss(2048)", "s = Other::new(k)", "x = keys.new_rsa"} {
+		if r.MatchLine(line) >= 0 {
+			t.Errorf("should not match: %s", line)
+		}
+	}
+	bad := map[string]string{
+		"bad call":       "id: x\nlanguage: python\nmatch: {calls: ['acme.new rsa']}\nfinding: {algorithm: A, level: high}\n",
+		"empty part":     "id: x\nlanguage: python\nmatch: {calls: ['acme..new']}\nfinding: {algorithm: A, level: high}\n",
+		"examples empty": "id: x\nlanguage: python\nmatch: {calls: [acme.new]}\nfinding: {algorithm: A, level: high}\nexamples: {skips: ['x']}\n",
+	}
+	for name, body := range bad {
+		if _, err := Load(fstest.MapFS{"r.yaml": {Data: []byte(body)}}); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}

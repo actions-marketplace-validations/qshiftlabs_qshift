@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,9 +26,11 @@ type Rule struct {
 	Description string      `yaml:"description"`
 	Match       Match       `yaml:"match"`
 	Finding     FindingSpec `yaml:"finding"`
+	Examples    *Examples   `yaml:"examples"`
 
 	Source      string `yaml:"-"`
 	patterns    []*regexp.Regexp
+	atGroups    []int
 	notPatterns []*regexp.Regexp
 	needles     needles
 	hasNeedles  bool
@@ -51,6 +54,40 @@ type Match struct {
 	// Setting marks a rule that reports a constant definition (TOKEN_DIGEST = "sha1"): it is left out
 	// when the file itself uses the constant, since the line that uses it is reported then.
 	Setting bool `yaml:"setting"`
+	// Library is a name the file must hold (an import), added to RequiresImport.
+	Library string `yaml:"library"`
+	// Calls are full call names (acme.keys.new_rsa, com.acme.Signer, acme::Signer::new): each becomes a
+	// pattern that matches the call written with any tail of its name, so no regular expression is needed.
+	Calls []string `yaml:"calls"`
+}
+
+// Examples are code a rule must find and code it must not find, run by qshift rules test.
+type Examples struct {
+	// File is the name the snippets are scanned as; the default comes from the rule's language
+	File  string   `yaml:"file"`
+	Finds []string `yaml:"finds"`
+	Skips []string `yaml:"skips"`
+}
+
+// callPart is one part of a call name
+var callPart = regexp.MustCompile(`^[A-Za-z_$][\w$]*$`)
+
+// callPattern matches a call by its last part, written alone or after any of the parts before it
+// (keys.new_rsa(, acme_seal.keys.new_rsa(, new Signer(, Signer::new(), not as a method of another name
+func callPattern(call string) (string, error) {
+	parts := strings.Split(strings.ReplaceAll(call, "::", "."), ".")
+	for _, p := range parts {
+		if !callPart.MatchString(p) {
+			return "", fmt.Errorf("call %q: write the name as parts joined by . or ::", call)
+		}
+	}
+	last := len(parts) - 1
+	head := ""
+	for _, p := range parts[:last] {
+		head = `(?:` + head + regexp.QuoteMeta(p) + `\s*(?:\.|::)\s*)?`
+	}
+	//the column is where the call starts, not the character before it
+	return `(?:^|[^\w$.:])(?P<at>` + head + regexp.QuoteMeta(parts[last]) + `)\s*\(`, nil
 }
 
 // Languages are the rule languages the scanner runs; a rule for any other language would never fire.
@@ -143,6 +180,19 @@ func expand(ps []string) []string {
 }
 
 func (r *Rule) compile() error {
+	if r.Match.Library != "" && !slices.Contains(r.Match.RequiresImport, r.Match.Library) {
+		r.Match.RequiresImport = append(r.Match.RequiresImport, r.Match.Library)
+	}
+	for _, c := range r.Match.Calls {
+		p, err := callPattern(c)
+		if err != nil {
+			return fmt.Errorf("rule %s: %w", r.ID, err)
+		}
+		r.Match.Patterns = append(r.Match.Patterns, p)
+	}
+	if e := r.Examples; e != nil && len(e.Finds) == 0 {
+		return fmt.Errorf("rule %s: examples need at least one finds entry", r.ID)
+	}
 	r.Match.Patterns = expand(r.Match.Patterns)
 	r.Match.NotPatterns = expand(r.Match.NotPatterns)
 	if r.ID == "" {
@@ -155,7 +205,7 @@ func (r *Rule) compile() error {
 		return fmt.Errorf("rule %s: unknown language %q (want one of %s)", r.ID, r.Language, strings.Join(Languages, ", "))
 	}
 	if len(r.Match.Patterns) == 0 {
-		return fmt.Errorf("rule %s: no match.patterns", r.ID)
+		return fmt.Errorf("rule %s: no match.patterns or match.calls", r.ID)
 	}
 	if r.Finding.Algorithm == "" {
 		return fmt.Errorf("rule %s: finding.algorithm missing", r.ID)
@@ -171,12 +221,14 @@ func (r *Rule) compile() error {
 	}
 	r.level = lvl
 	r.patterns = r.patterns[:0]
+	r.atGroups = r.atGroups[:0]
 	for _, p := range r.Match.Patterns {
 		re, err := regexp.Compile(p)
 		if err != nil {
 			return fmt.Errorf("rule %s: pattern %q: %w", r.ID, p, err)
 		}
 		r.patterns = append(r.patterns, re)
+		r.atGroups = append(r.atGroups, max(re.SubexpIndex("at"), 0))
 	}
 	r.needles, r.hasNeedles = needlesOf(r.Match.Patterns)
 	r.notPatterns = r.notPatterns[:0]
@@ -276,7 +328,15 @@ func (r *Rule) MatchLine(line string) int {
 		}
 	}
 	at := -1
-	for _, re := range r.patterns {
+	for i, re := range r.patterns {
+		//a pattern with a group named at reports where that group starts
+		if g := r.atGroups[i]; g > 0 {
+			if loc := re.FindStringSubmatchIndex(line); loc != nil {
+				at = loc[2*g]
+				break
+			}
+			continue
+		}
 		if loc := re.FindStringIndex(line); loc != nil {
 			at = loc[0]
 			break

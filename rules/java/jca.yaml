@@ -180,6 +180,22 @@ finding:
   confidence: high
   cnsa2: "Broken or deprecated cipher. CNSA 2.0 cipher: AES-256."
   fix: "Use Cipher.getInstance(\"AES/GCM/NoPadding\") with a 256-bit key."
+examples:
+  finds:
+    - |
+      import javax.crypto.Cipher;
+      Cipher c = Cipher.getInstance("DESede/CBC/PKCS5Padding");
+    - |
+      import javax.crypto.*;
+      Cipher c = Cipher.getInstance(
+          "Blowfish");
+  skips:
+    - |
+      import javax.crypto.Cipher;
+      Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+    - |
+      import javax.crypto.Cipher;
+      // Cipher.getInstance("DES") was used before
 ---
 id: java-tls-old
 language: java
