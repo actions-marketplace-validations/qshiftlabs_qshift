@@ -4,7 +4,7 @@
 
 Post-quantum readiness scanner by QShift Labs. `qshift` finds quantum-vulnerable and weak cryptography in your code, shows what to replace it with, and grades it against CNSA 2.0.
 
-**[Website](https://qshiftlabs.com)** | **[Free server check](https://qshiftlabs.com/check)** | **[Scan in the browser](https://qshiftlabs.com/scan)** | **[183 open-source projects graded](https://qshiftlabs.com/open-source)** | **[Top 1000 websites](https://qshiftlabs.com/top-sites)** | **[Install](#install)** | **[GitHub Action](#github-action)**
+**[Website](https://qshiftlabs.com)** | **[Free server check](https://qshiftlabs.com/check)** | **[Scan in the browser](https://qshiftlabs.com/scan)** | **[250+ open-source projects tracked](https://qshiftlabs.com/open-source)** | **[Top 1000 websites](https://qshiftlabs.com/top-sites)** | **[Install](#install)** | **[GitHub Action](#github-action)**
 
 <p align="center"><img src="docs/images/scan.png" alt="qshift scan output: each finding with its file and line, the rule, the code and the fix, then the grade and the next step" width="820"></p>
 
@@ -16,7 +16,7 @@ Post-quantum readiness scanner by QShift Labs. `qshift` finds quantum-vulnerable
 <td width="50%" valign="top"><img src="docs/images/fix.png" alt="qshift fix showing the change of an nginx ssl_protocols line"><br><b><code>qshift fix</code></b> rewrites weak TLS lines in nginx, Apache and HAProxy configs. It shows the change first and writes only with <code>--write</code>; the GitHub Action can open it as a pull request.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><a href="https://qshiftlabs.com/open-source"><img src="docs/images/open-source.png" alt="Open-source tracker: grades of 183 well-known projects by group"></a><br><b><a href="https://qshiftlabs.com/open-source">Open-source tracker</a></b>: 183 well-known projects (Bitcoin Core, OpenSSH, curl, PostgreSQL, Vault...) scanned every week, each finding linked to its line.</td>
+<td width="50%" valign="top"><a href="https://qshiftlabs.com/open-source"><img src="docs/images/open-source.png" alt="Open-source tracker: grades of 250+ well-known projects by group"></a><br><b><a href="https://qshiftlabs.com/open-source">Open-source tracker</a></b>: 250+ well-known projects (Bitcoin Core, OpenSSH, curl, PostgreSQL, Vault...) scanned every week, each finding linked to its line.</td>
 <td width="50%" valign="top"><a href="https://qshiftlabs.com/top-sites"><img src="docs/images/top-sites.png" alt="Top websites page: share ready on both counts, with a grid of the four groups"></a><br><b><a href="https://qshiftlabs.com/top-sites">Top 1000 websites</a></b>, checked every month: who already uses post-quantum key exchange, and who still accepts settings that are weak today.</td>
 </tr>
 </table>
