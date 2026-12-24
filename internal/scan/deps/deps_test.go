@@ -2,6 +2,7 @@ package deps
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -244,6 +245,33 @@ func TestParsersEdgeCases(t *testing.T) {
 		}
 		if got := f.lineAt(src, 23); got != 2 {
 			t.Fatalf("line %d", got)
+		}
+	})
+	t.Run("npm lock names the direct dependency", func(t *testing.T) {
+		src := []byte(`{"lockfileVersion": 3, "packages": {
+  "": {"dependencies": {"server": "1", "elliptic": "6"}, "devDependencies": {"bundler": "2"}},
+  "packages/app": {"name": "app", "version": "1.0.0", "dependencies": {"signer": "1"}},
+  "node_modules/app": {"resolved": "packages/app", "link": true},
+  "node_modules/server": {"version": "1.0.0", "dependencies": {"middle": "1"}},
+  "node_modules/bundler": {"version": "2.0.0", "devDependencies": {"never": "1"}, "dependencies": {"node-forge": "1"}},
+  "node_modules/middle": {"version": "1.0.0", "dependencies": {"node-forge": "0.10", "elliptic": "6"}},
+  "node_modules/middle/node_modules/node-forge": {"version": "0.10.0"},
+  "node_modules/node-forge": {"version": "1.3.1"},
+  "node_modules/elliptic": {"version": "6.5.7"},
+  "node_modules/never": {"version": "1.0.0"},
+  "packages/app/node_modules/signer": {"version": "1.0.0", "optionalDependencies": {"@noble/curves": "1"}},
+  "node_modules/@noble/curves": {"version": "1.8.0"}
+}}`)
+		f := &file{lines: splitLines(src)}
+		parsePackageLock(f, src)
+		got := map[string]string{}
+		for _, d := range f.deps {
+			got[d.name+" "+d.version] = d.via
+		}
+		want := map[string]string{"server 1.0.0": "", "bundler 2.0.0": "", "middle 1.0.0": "server", "node-forge 0.10.0": "server",
+			"node-forge 1.3.1": "bundler", "elliptic 6.5.7": "", "never 1.0.0": "", "signer 1.0.0": "", "@noble/curves 1.8.0": "signer"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %v\nwant %v", got, want)
 		}
 	})
 	t.Run("npm alias skipped", func(t *testing.T) {

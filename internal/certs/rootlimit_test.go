@@ -137,3 +137,35 @@ func TestChromeRootLimitsTable(t *testing.T) {
 		t.Errorf("table has %d anchors, %d with a date limit; root store file version %d has 95 and 44", len(chromeRootStore), limited, ChromeRootStoreVersion)
 	}
 }
+
+func TestFileFindingsRootCopy(t *testing.T) {
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Copied Root"}, IsCA: true, BasicConstraintsValid: true,
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour * 3650), KeyUsage: x509.KeyUsageCertSign}
+	der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
+	c, _ := x509.ParseCertificate(der)
+	loc := model.Location{Path: "certs/roots.pem", Line: 1}
+	keyFinding := func(fs []model.Finding) model.Finding {
+		for _, f := range fs {
+			if f.RuleID == "cert-key-ecc" {
+				return f
+			}
+		}
+		t.Fatalf("no cert-key-ecc in %+v", fs)
+		return model.Finding{}
+	}
+	//not in the root store: an own CA, graded as before
+	if f := keyFinding(FileFindings(c, loc, "certificate", time.Now())); f.WaitingOn != "" || IsChromeRoot(c) {
+		t.Errorf("own CA waits: %+v", f)
+	}
+	sum := sha256.Sum256(c.Raw)
+	k := hex.EncodeToString(sum[:])
+	chromeRootStore[k] = chromeRootLimit{0, "Copied Root"}
+	defer delete(chromeRootStore, k)
+	if f := keyFinding(FileFindings(c, loc, "certificate", time.Now())); f.WaitingOn != WaitPublicCA || f.Fix != RootCopyFix || !f.Waits() {
+		t.Errorf("root copy: %+v", f)
+	}
+	if f := keyFinding(Findings(c, loc, "certificate", time.Now())); f.WaitingOn != "" {
+		t.Errorf("Findings changed: %+v", f)
+	}
+}

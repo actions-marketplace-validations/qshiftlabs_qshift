@@ -15,6 +15,22 @@ finding:
   fix: "cryptography>=48 (built with OpenSSL 3.5+) provides ML-DSA and ML-KEM; plan the move and keep RSA only where the peer cannot change yet."
   key_size_capture: 'key_size\s*=\s*(\d+)'
 ---
+id: py-cryptography-rsa-padding
+language: python
+description: RSA encryption or signatures with an existing key (OAEP, PSS or PKCS#1 v1.5 padding) with the cryptography package
+match:
+  requires_import:
+    - "cryptography.hazmat.primitives.asymmetric"
+  patterns:
+    - '\bpadding\.(OAEP|PSS|PKCS1v15)\s*\('
+finding:
+  algorithm: RSA
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87 (signatures), ML-KEM-1024 (key establishment)."
+  fix: "cryptography>=48 (built with OpenSSL 3.5+) provides ML-DSA and ML-KEM; plan the move and keep RSA only where the peer cannot change yet."
+---
 id: py-cryptography-ec-keygen
 language: python
 description: Elliptic curve key generation (ECDSA / ECDH) with the cryptography package
@@ -112,12 +128,17 @@ match:
     - '\bdecrepit\.ciphers\.algorithms\.\w+'
     - '(^|[^.\w])(TripleDES|ARC4|Blowfish|CAST5|IDEA|SEED)\s*\('
 finding:
-  algorithm: DES/3DES/RC4/Blowfish
+  algorithm: DES/3DES/RC4/Blowfish/CAST5/IDEA/SEED
   primitive: cipher
   level: high
   confidence: high
   cnsa2: "Broken or deprecated cipher. CNSA 2.0 cipher: AES-256."
   fix: "Use AESGCM with a 256-bit key (cryptography.hazmat.primitives.ciphers.aead.AESGCM)."
+  downgrade:
+    pattern: '\bSEED\s*\('
+    not_pattern: '\b(TripleDES|ARC4|Blowfish|CAST5|IDEA)\s*\('
+    level: info
+    note: "SEED is not broken, but it has only 128-bit keys and is not a CNSA 2.0 cipher"
 ---
 id: py-pyca-mlkem768
 language: python

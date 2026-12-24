@@ -235,6 +235,7 @@ func TestCorpus(t *testing.T) {
 		"python/stark.py:5 py-stark-ecdsa",
 		"python/tokens.py:4 py-jwt-none",
 		"python/tokens.py:5 py-jwt-none",
+		"python/tokens.py:6 py-jwt-classic-alg",
 		"python/tokens.py:7 py-rsa-package 2048",
 		"python/tokens.py:8 py-rsa-package",
 		"python/vulnerable.py:7 py-cryptography-rsa-keygen 2048",
@@ -675,7 +676,7 @@ func TestRuleCases(t *testing.T) {
 	}
 }
 
-// every built-in rule needs a hit in the corpus or a positive rule case
+// every built-in rule needs a hit in the corpus, a positive rule case or an example it finds (TestBuiltinRuleExamples)
 func TestEveryRuleHasACase(t *testing.T) {
 	set := builtinSet(t)
 	hit := map[string]bool{}
@@ -692,13 +693,22 @@ func TestEveryRuleHasACase(t *testing.T) {
 		}
 	}
 	for _, r := range set.All() {
-		if !hit[r.ID] {
+		if !hit[r.ID] && (r.Examples == nil || len(r.Examples.Finds) == 0) {
 			t.Errorf("rule %s has no corpus hit and no rule case", r.ID)
 		}
 	}
 }
 
 var ruleCases = []ruleCase{
+	{"java rsa pkcs1", "A.java", "java", "import javax.crypto.Cipher;\nCipher c = Cipher.getInstance(\"RSA/ECB/PKCS1Padding\");\n", []string{"java-cipher-rsa"}, model.LevelCritical},
+	{"java x9.31 signature", "A.java", "java", "import java.security.Signature;\nSignature s = Signature.getInstance(\"SHA256withRSA/X9.31\", \"BC\");\n", []string{"java-signature-classic"}, model.LevelCritical},
+	{"java bc pkcs1 encoding", "A.java", "java", "import org.bouncycastle.crypto.encodings.PKCS1Encoding;\nAsymmetricBlockCipher c = new PKCS1Encoding(engine);\n", []string{"java-bouncycastle-classic"}, model.LevelCritical},
+	{"python seed is not broken", "a.py", "python", "from cryptography.hazmat.decrepit.ciphers import algorithms\nc = algorithms.SEED(key)\n", []string{"py-cryptography-weak-cipher"}, model.LevelInfo},
+	{"js noble hybrid kem", "a.ts", "javascript", "import { ml_kem768_x25519 } from '@noble/post-quantum/hybrid.js';\nconst k = ml_kem768_x25519.keygen();\n", []string{"js-noble-pq-below-cnsa2"}, model.LevelMedium},
+	{"js default min version", "a.js", "javascript", "const tls = require('tls');\ntls.DEFAULT_MIN_VERSION = 'TLSv1';\n", []string{"js-node-tls-old"}, model.LevelHigh},
+	{"rust renamed crate", "a.rs", "rust", "use ring as r;\nlet k = r::signature::RsaKeyPair::from_pkcs8(der)?;\n", []string{"rust-ring-rsa"}, model.LevelCritical},
+	{"rust renamed crate path", "a.rs", "rust", "use p256 as curve;\nlet k = curve::ecdsa::SigningKey::random(&mut rng);\n", []string{"rust-ecc"}, model.LevelCritical},
+	{"rust renamed crate nested name", "a.rs", "rust", "use ring as r;\nlet k = my::r::thing();\nlet x = 5 as u8;\n", nil, ""},
 	{"rust vodozemac olm", "olm.rs", "rust", "use vodozemac::{olm::Account, Curve25519PublicKey};\nlet account = Account::new();\n", []string{"rust-vodozemac-x25519"}, model.LevelCritical},
 	{"rust vodozemac megolm only", "group.rs", "rust", "use vodozemac::megolm::{GroupSession, InboundGroupSession};\nlet s = GroupSession::new(Default::default());\n", nil, ""},
 	{"rust vodozemac signature", "sig.rs", "rust", "use vodozemac::Ed25519Signature;\nfn check(s: &[u8]) {}\n", []string{"rust-vodozemac-ed25519"}, model.LevelCritical},
@@ -906,6 +916,8 @@ var ruleCases = []ruleCase{
 	{"py cryptography 3des", "a.py", "python", "from cryptography.hazmat.primitives.ciphers import algorithms\nc = algorithms.TripleDES(key)\n", []string{"py-cryptography-weak-cipher"}, ""},
 	{"py tls12 cap", "a.py", "python", "import ssl\nctx.maximum_version = ssl.TLSVersion.TLSv1_2\n", []string{"py-ssl-tls12-cap"}, model.LevelCritical},
 	{"py jwt list", "a.py", "python", "import jwt\njwt.decode(t, k, algorithms=[\"HS256\", \"RS256\"])\n", []string{"py-jwt-classic-alg"}, ""},
+	{"py jose one finding per line", "a.py", "python", "from jose import jwt\nt = jwt.encode(c, k, algorithm=\"RS256\")\n", []string{"py-jwt-classic-alg"}, ""},
+	{"py authlib header", "a.py", "python", "from authlib.jose import jwt\nt = jwt.encode({\"alg\": \"EdDSA\"}, c, k)\n", []string{"py-jwt-classic-alg"}, ""},
 	{"py rsa 1024 weak", "a.py", "python", "from cryptography.hazmat.primitives.asymmetric import rsa\nk = rsa.generate_private_key(public_exponent=65537, key_size=1024)\n", []string{"py-cryptography-rsa-keygen"}, model.LevelHigh},
 	{"py rsa 3072", "a.py", "python", "from cryptography.hazmat.primitives.asymmetric import rsa\nk = rsa.generate_private_key(public_exponent=65537, key_size=3072)\n", []string{"py-cryptography-rsa-keygen"}, model.LevelCritical},
 	{"c tls12 cap", "a.c", "c", "#include <openssl/ssl.h>\nSSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION);\n", []string{"c-openssl-tls12-cap"}, model.LevelCritical},
@@ -918,6 +930,22 @@ var ruleCases = []ruleCase{
 	{"ruby md5 etag", "a.rb", "ruby", "require 'digest'\netag = Digest::MD5.hexdigest(body)\n", []string{"ruby-weak-hash"}, "info"},
 
 	//c
+	{"c digest by nid", "a.c", "c", "#include <openssl/evp.h>\nEVP_DigestInit_ex(ctx, EVP_get_digestbynid(NID_sha1), NULL);\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c digest by name", "a.c", "c", "#include <openssl/evp.h>\nconst EVP_MD *md = EVP_get_digestbyname(\"MD5\");\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c sha256 by nid is fine", "a.c", "c", "#include <openssl/evp.h>\nconst EVP_MD *md = EVP_get_digestbynid(NID_sha256);\n", nil, ""},
+	{"c digest getter behind a define", "a.c", "c", "#include <openssl/evp.h>\n#define FINGERPRINT_MD EVP_sha1\nEVP_DigestInit_ex(ctx, FINGERPRINT_MD(), NULL);\n", []string{"c-openssl-weak-hash"}, model.LevelHigh},
+	{"c sha384 getter behind a define is fine", "a.c", "c", "#include <openssl/evp.h>\n#define FINGERPRINT_MD EVP_sha384\nEVP_DigestInit_ex(ctx, FINGERPRINT_MD(), NULL);\n", nil, ""},
+	{"c boringssl x25519", "a.c", "c", "#include <openssl/curve25519.h>\nX25519_keypair(pub, priv);\n", []string{"c-boringssl-curve25519"}, model.LevelCritical},
+	{"c boringssl ed25519 sign", "a.c", "c", "#include <openssl/curve25519.h>\nif (!ED25519_sign(sig, msg, len, priv)) return 1;\n", []string{"c-boringssl-curve25519"}, model.LevelCritical},
+	{"c liboqs slh-dsa", "a.c", "c", "#include <oqs/oqs.h>\nif (OQS_SIG_slh_dsa_pure_sha2_128s_keypair(pk, sk) != OQS_SUCCESS) return 1;\n", []string{"c-liboqs-slh-dsa"}, model.LevelMedium},
+	{"c liboqs ml-dsa by name from a define", "a.c", "c", "#include <oqs/oqs.h>\n#define RELEASE_SIGNER \"ML-DSA-87\"\nOQS_SIG *sig = OQS_SIG_new(RELEASE_SIGNER);\n", []string{"c-liboqs-cnsa2"}, model.LevelInfo},
+	{"c liboqs ml-kem-768 function", "a.c", "c", "#include <oqs/oqs.h>\nOQS_KEM_ml_kem_768_keypair(pk, sk);\n", []string{"c-liboqs-below-cnsa2"}, model.LevelMedium},
+	{"c boringssl hpke ml-kem-768", "a.c", "c", "#include <openssl/hpke.h>\nif (!EVP_HPKE_KEY_generate(key, EVP_hpke_mlkem768())) return 1;\n", []string{"c-openssl-pq-below-cnsa2"}, model.LevelMedium},
+	{"c boringssl hpke x25519", "a.c", "c", "#include <openssl/hpke.h>\nEVP_HPKE_KEY_generate(key, EVP_hpke_x25519_hkdf_sha256());\n", []string{"c-boringssl-hpke-classic"}, model.LevelCritical},
+	{"c boringssl hpke header declaration", "hpke.h", "c", "#include <openssl/hpke.h>\nOPENSSL_EXPORT const EVP_HPKE_KEM *EVP_hpke_mlkem768(void);\nOPENSSL_EXPORT const EVP_HPKE_KEM *EVP_hpke_x25519_hkdf_sha256(void);\n", nil, ""},
+	{"c boringssl group ids", "a.c", "c", "#include <openssl/ssl.h>\nstatic const uint16_t groups[] = {SSL_GROUP_MLKEM1024, SSL_GROUP_X25519};\n", []string{"c-openssl-pq-cnsa2"}, model.LevelOK},
+	{"c boringssl group id define", "ssl.h", "c", "#include <openssl/ssl.h>\n#define SSL_GROUP_X25519_MLKEM768 0x11ec\n", nil, ""},
+	{"c boringssl curve25519 header declaration", "curve25519.h", "c", "#include <openssl/curve25519.h>\nOPENSSL_EXPORT void X25519_keypair(uint8_t out_public_value[32], uint8_t out_private_key[32]);\n", nil, ""},
 	{"c capi rsa", "a.c", "c", "#include <wincrypt.h>\nCryptGenKey(h, CALG_RSA_KEYX, 0, &k);\n", []string{"c-capi-classic"}, model.LevelCritical},
 	{"c cng mlkem768", "a.c", "c", "#include <bcrypt.h>\nBCryptSetProperty(k, BCRYPT_PARAMETER_SET_NAME, (PUCHAR)BCRYPT_MLKEM_PARAMETER_SET_768, 0, 0);\n", []string{"c-cng-pq-below-cnsa2"}, model.LevelMedium},
 	{"c cryptopp rsa", "a.cpp", "c", "#include <cryptopp/rsa.h>\nCryptoPP::RSASS<CryptoPP::PSS, CryptoPP::SHA256>::Signer s(k);\n", []string{"c-cryptopp-classic"}, model.LevelCritical},
@@ -989,6 +1017,9 @@ var ruleCases = []ruleCase{
 	{"go circl slh-dsa", "a.go", "go", "import \"github.com/cloudflare/circl/sign/slhdsa\"\nid := slhdsa.SHA2_128s\n", []string{"go-circl-slhdsa"}, model.LevelMedium},
 	{"go tink ecdsa", "a.go", "go", "import \"github.com/tink-crypto/tink-go/v2/signature\"\nh, _ := keyset.NewHandle(signature.ECDSAP256KeyTemplate())\n", []string{"go-tink-classic"}, model.LevelCritical},
 	{"java tink ecies", "A.java", "java", "import com.google.crypto.tink.hybrid.HybridKeyTemplates;\nKeysetHandle h = KeysetHandle.generateNew(HybridKeyTemplates.ECIES_P256_HKDF_HMAC_SHA256_AES128_GCM);\n", []string{"java-tink-classic"}, model.LevelCritical},
+	{"java tink ml-dsa-65", "A.java", "java", "import com.google.crypto.tink.signature.MlDsaParameters;\nKeysetHandle h = KeysetHandle.generateNew(MlDsaParameters.create(MlDsaParameters.MlDsaInstance.ML_DSA_65, MlDsaParameters.Variant.TINK));\n", []string{"java-tink-mldsa-below-cnsa2"}, model.LevelMedium},
+	{"java tink ml-dsa-87 static import", "A.java", "java", "import static com.google.crypto.tink.signature.MlDsaParameters.MlDsaInstance.ML_DSA_87;\nimport com.google.crypto.tink.signature.MlDsaParameters;\nvar p = MlDsaParameters.create(ML_DSA_87, MlDsaParameters.Variant.NO_PREFIX);\n", []string{"java-tink-mldsa-87"}, model.LevelOK},
+	{"java tink slh-dsa", "A.java", "java", "import com.google.crypto.tink.signature.SlhDsaParameters;\nvar p = SlhDsaParameters.createSlhDsaWithSha2And128S(SlhDsaParameters.Variant.NO_PREFIX);\n", []string{"java-tink-slh-dsa"}, model.LevelMedium},
 	{"java tink aead", "A.java", "java", "import com.google.crypto.tink.aead.AeadKeyTemplates;\nKeysetHandle h = KeysetHandle.generateNew(AeadKeyTemplates.AES256_GCM);\n", nil, ""},
 	{"py pynacl", "a.py", "python", "from nacl.signing import SigningKey\nk = SigningKey.generate()\n", []string{"py-pynacl-classic"}, model.LevelCritical},
 	{"py pynacl secretbox", "a.py", "python", "import nacl.secret\nbox = nacl.secret.SecretBox(key)\n", nil, ""},
@@ -1041,6 +1072,36 @@ var ruleCases = []ruleCase{
 	{"lua redis script sha", "a.lua", "lua", "local incr_script_sha = to_hex(ngx.sha1_bin(incr_script))\n", []string{"lua-weak-hash"}, "info"},
 	{"lua md5 of a subscription secret", "a.lua", "lua", "local sig = ngx.md5(subscription_secret)\n", []string{"lua-weak-hash"}, "high"},
 	{"go doc block", "a.go", "go", "import \"crypto/md5\"\n/*\nmd5.Sum(b) was the old way\n*/\nvar x int\n", nil, ""},
+	{"go md5 constructor as a value", "a.go", "go", "import \"crypto/md5\"\nvar newChecksum = md5.New\n", []string{"go-weak-hash"}, "high"},
+	{"go hmac md5", "a.go", "go", "import (\n\t\"crypto/hmac\"\n\t\"crypto/md5\"\n)\nh = hmac.New(md5.New, rawsecret)\n", []string{"go-weak-hash-hmac"}, "info"},
+	{"go pbkdf2 sha1", "a.go", "go", "import \"crypto/sha1\"\nclearKey := pbkdf2.Key([]byte(passphrase), []byte(salt), 4096, 32, sha1.New)\n", []string{"go-weak-hash-hmac"}, "info"},
+	{"go hmac token sha1", "a.go", "go", "import \"crypto/sha1\"\nturnToken, err := m.turnHmacToken.GenerateToken(sha1.New)\n", []string{"go-weak-hash-hmac"}, "info"},
+	{"go sha1 value to another call", "a.go", "go", "import \"crypto/sha1\"\nd := digest(sha1.New)\n", []string{"go-weak-hash"}, "high"},
+	{"go md4 constructor passed", "a.go", "go", "import \"golang.org/x/crypto/md4\"\nd := digest(md4.New, data)\n", []string{"go-weak-hash"}, "high"},
+	{"go sha256 constructor value is fine", "a.go", "go", "import \"crypto/sha256\"\nvar newSum = sha256.New\n", nil, ""},
+	{"go import alias", "a.go", "go", "import (\n\tfp \"crypto/sha1\"\n\t\"fmt\"\n)\nfunc main() { fmt.Println(fp.Sum(nil)) }\n", []string{"go-weak-hash"}, "high"},
+	{"go import alias of a major version path", "a.go", "go", "import (\n\tjwtv5 \"github.com/golang-jwt/jwt/v5\"\n)\nvar m = jwtv5.SigningMethodRS256\n", []string{"go-jwt-classic-alg"}, model.LevelCritical},
+	{"go dot import", "a.go", "go", "import (\n\t. \"crypto/md5\"\n\t\"fmt\"\n)\nfunc main() { fmt.Println(Sum(nil)) }\n", []string{"go-weak-hash"}, "high"},
+	{"go two dot imports are not guessed", "a.go", "go", "import (\n\t. \"crypto/md5\"\n\t. \"crypto/sha256\"\n)\nvar x = Sum256(nil)\n", nil, ""},
+	{"go blank import alias is not a name", "a.go", "go", "import (\n\t_ \"crypto/sha1\"\n)\nvar x = 1\n", nil, ""},
+	{"go x ssh weak kex", "a.go", "go", "import \"golang.org/x/crypto/ssh\"\ncfg := ssh.Config{KeyExchanges: []string{ssh.KeyExchangeCurve25519, ssh.InsecureKeyExchangeDH1SHA1}}\n", []string{"go-x-ssh-weak-kex", "go-x-ssh-kex-classic"}, model.LevelHigh},
+	{"go x ssh weak kex by name", "a.go", "go", "import \"golang.org/x/crypto/ssh\"\nkex = \"diffie-hellman-group14-sha1\"\n", []string{"go-x-ssh-weak-kex"}, model.LevelHigh},
+	{"go x ssh kex with mlkem", "a.go", "go", "import \"golang.org/x/crypto/ssh\"\ncfg := ssh.Config{\n\tKeyExchanges: []string{\n\t\tssh.KeyExchangeMLKEM768X25519,\n\t\tssh.KeyExchangeCurve25519,\n\t},\n}\n", []string{"go-x-ssh-kex-mlkem768"}, model.LevelMedium},
+	{"go x ssh classic kex list", "a.go", "go", "import \"golang.org/x/crypto/ssh\"\ncfg := ssh.Config{\n\tKeyExchanges: []string{\n\t\tssh.KeyExchangeCurve25519,\n\t\tssh.KeyExchangeECDHP256,\n\t},\n}\n", []string{"go-x-ssh-kex-classic"}, model.LevelCritical},
+	{"go x ssh weak cipher", "a.go", "go", "import \"golang.org/x/crypto/ssh\"\nc.Ciphers = []string{ssh.InsecureCipherTripleDESCBC}\n", []string{"go-x-ssh-weak-cipher"}, model.LevelHigh},
+	{"go x ssh md5 fingerprint", "a.go", "go", "import \"golang.org/x/crypto/ssh\"\nfmt.Println(ssh.FingerprintLegacyMD5(k))\n", []string{"go-x-ssh-md5-fingerprint"}, model.LevelInfo},
+	{"go x ssh sha256 fingerprint is fine", "a.go", "go", "import \"golang.org/x/crypto/ssh\"\nfmt.Println(ssh.FingerprintSHA256(k))\n", nil, ""},
+	{"go x nacl box", "a.go", "go", "import \"golang.org/x/crypto/nacl/box\"\npub, priv, _ := box.GenerateKey(rand.Reader)\n", []string{"go-x-nacl-box"}, model.LevelCritical},
+	{"go x nacl secretbox is fine", "a.go", "go", "import \"golang.org/x/crypto/nacl/secretbox\"\nout := secretbox.Seal(nil, msg, &nonce, &key)\n", nil, ""},
+	{"go x nacl sign", "a.go", "go", "import \"golang.org/x/crypto/nacl/sign\"\nsm := sign.Sign(nil, msg, priv)\n", []string{"go-x-nacl-sign"}, model.LevelCritical},
+	{"go circl ed448", "a.go", "go", "import \"github.com/cloudflare/circl/sign/ed448\"\npub, priv, _ := ed448.GenerateKey(rand.Reader)\n", []string{"go-circl-ed448"}, model.LevelCritical},
+	{"go circl ed25519", "a.go", "go", "import \"github.com/cloudflare/circl/sign/ed25519\"\nsig := ed25519.Sign(priv, msg)\n", []string{"go-circl-ed25519"}, model.LevelCritical},
+	{"go stdlib ed25519 next to circl ed448", "a.go", "go", "import (\n\t\"crypto/ed25519\"\n\t\"github.com/cloudflare/circl/sign/ed448\"\n)\nsig := ed25519.Sign(priv, msg)\n", []string{"go-ed25519"}, model.LevelCritical},
+	{"go circl x448", "a.go", "go", "import \"github.com/cloudflare/circl/dh/x448\"\nx448.KeyGen(&pub, &secret)\n", []string{"go-circl-xdh"}, model.LevelCritical},
+	{"go circl hybrid kem", "a.go", "go", "import \"github.com/cloudflare/circl/kem/hybrid\"\nscheme := hybrid.X25519MLKEM768()\n", []string{"go-circl-hybrid-kem"}, model.LevelMedium},
+	{"go circl kyber hybrid", "a.go", "go", "import \"github.com/cloudflare/circl/kem/hybrid\"\nscheme := hybrid.Kyber768X25519()\n", []string{"go-circl-kyber-hybrid"}, model.LevelMedium},
+	{"go tink ml-dsa-65", "a.go", "go", "import (\n\t\"github.com/tink-crypto/tink-go/v2/signature/mldsa\"\n)\nparams, _ := mldsa.NewParameters(mldsa.MLDSA65, mldsa.VariantTink)\n", []string{"go-tink-mldsa-below-cnsa2"}, model.LevelMedium},
+	{"go tink ml-dsa-87", "a.go", "go", "import \"github.com/tink-crypto/tink-go/v2/signature/mldsa\"\nparams, _ := mldsa.NewParameters(mldsa.MLDSA87, mldsa.VariantNoPrefix)\n", []string{"go-tink-mldsa-87"}, model.LevelOK},
 
 	//java
 	{"java javadoc", "A.java", "java", "import java.security.*;\n/**\n * Older releases used MessageDigest.getInstance(\"MD5\") here.\n */\nclass A {}\n", nil, ""},
@@ -1076,6 +1137,14 @@ var ruleCases = []ruleCase{
 
 	//python
 	{"py dsa", "a.py", "python", "from cryptography.hazmat.primitives.asymmetric import dsa\nk = dsa.generate_private_key(key_size=2048)\n", []string{"py-cryptography-dsa"}, model.LevelHigh},
+	{"py rsa oaep with an existing key", "a.py", "python", "from cryptography.hazmat.primitives.asymmetric import padding, rsa\nct = pub.encrypt(key, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))\n", []string{"py-cryptography-rsa-padding"}, model.LevelCritical},
+	{"py pycryptodome pkcs1_15", "a.py", "python", "from Crypto.Signature import pkcs1_15\nsig = pkcs1_15.new(key).sign(h)\n", []string{"py-pycryptodome-rsa-use"}, model.LevelCritical},
+	{"py pycryptodome oaep", "a.py", "python", "from Crypto.Cipher import PKCS1_OAEP\nc = PKCS1_OAEP.new(key)\n", []string{"py-pycryptodome-rsa-use"}, model.LevelCritical},
+	{"py pycryptodome dss", "a.py", "python", "from Crypto.Signature import DSS\ns = DSS.new(key, 'fips-186-3')\n", []string{"py-pycryptodome-dss"}, model.LevelCritical},
+	{"py ssl ecdh curve", "a.py", "python", "import ssl\nctx.set_ecdh_curve(\"prime256v1\")\n", []string{"py-ssl-ecdh-curve"}, model.LevelCritical},
+	{"py hashlib getattr sha1", "a.py", "python", "import hashlib\nh = getattr(hashlib, \"sha1\")(data)\n", []string{"py-hashlib-sha1"}, "high"},
+	{"py hashlib partial md5", "a.py", "python", "import functools\nimport hashlib\nf = functools.partial(hashlib.new, 'md5')\n", []string{"py-hashlib-md5"}, "high"},
+	{"py hashlib getattr sha256 is fine", "a.py", "python", "import hashlib\nh = getattr(hashlib, \"sha256\")(data)\n", nil, ""},
 	{"py paramiko rsa", "a.py", "python", "import paramiko\nk = paramiko.RSAKey.generate(bits=3072)\n", []string{"py-paramiko-classic-key"}, model.LevelCritical},
 
 	//ruby

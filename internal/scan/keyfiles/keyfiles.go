@@ -219,7 +219,7 @@ func pemBlock(loc model.Location, b *pem.Block, now time.Time) []model.Finding {
 		if err != nil {
 			return nil
 		}
-		return certs.Findings(c, loc, "certificate", now)
+		return certs.FileFindings(c, loc, "certificate", now)
 	case "CERTIFICATE REQUEST", "NEW CERTIFICATE REQUEST":
 		r, err := x509.ParseCertificateRequest(b.Bytes)
 		if err != nil {
@@ -271,7 +271,7 @@ func pemBlock(loc model.Location, b *pem.Block, now time.Time) []model.Finding {
 
 func derBlock(loc model.Location, der []byte, now time.Time) []model.Finding {
 	if c, err := x509.ParseCertificate(der); err == nil {
-		return certs.Findings(c, loc, "certificate", now)
+		return certs.FileFindings(c, loc, "certificate", now)
 	}
 	if k, err := x509.ParsePKIXPublicKey(der); err == nil {
 		return certs.KeyFindings(k, loc, "public key", false)

@@ -28,6 +28,8 @@ match:
   patterns:
     - '\b(p224|p256|p384|p521|k256)::(ecdsa|ecdh)\b'
     - '\b(p224|p256|p384|p521|k256)::\{[^}]*\b(ecdsa|ecdh)\b'
+    #the generic ecdsa crate with one of these curves
+    - '\b(Signing|Verifying)Key(::)?<(p\d{3}::|k256::)?(NistP(224|256|384|521)|Secp256k1)>'
 finding:
   algorithm: ECDSA/ECDH
   primitive: signature-or-key-agreement
@@ -38,14 +40,16 @@ finding:
 ---
 id: rust-ed25519-x25519
 language: rust
-description: Ed25519, Ed448 or X25519 from ed25519-dalek, ed25519-compact, ed448-goldilocks or x25519-dalek
+description: Ed25519, Ed448 or X25519 from ed25519-dalek, ed25519-compact, ed448-goldilocks, x25519-dalek or curve25519-dalek
 match:
   requires_import:
     - "ed25519"
     - "ed448"
     - "x25519"
+    - "curve25519_dalek"
   patterns:
     - '\b(ed25519_dalek|ed25519_compact|ed448_goldilocks|x25519_dalek)::'
+    - '\bMontgomeryPoint::mul_base(_clamped)?\s*\('
 finding:
   algorithm: Ed25519/X25519
   primitive: signature-or-key-agreement

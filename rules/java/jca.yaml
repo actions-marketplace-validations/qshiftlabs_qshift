@@ -22,7 +22,7 @@ match:
   requires_import:
     - "java.security"
   patterns:
-    - '\bSignature\.getInstance\s*\(\s*"[A-Za-z0-9]*with(RSA|ECDSA|DSA|PLAIN-ECDSA)[A-Za-z0-9/]*"'
+    - '\bSignature\.getInstance\s*\(\s*"[A-Za-z0-9]*with(RSA|ECDSA|DSA|PLAIN-ECDSA)[A-Za-z0-9/.-]*"'
     - '\bSignature\.getInstance\s*\(\s*"(Ed25519|Ed448|EdDSA|RSASSA-PSS)"'
 finding:
   algorithm: RSA/ECDSA/DSA/EdDSA
@@ -63,6 +63,11 @@ finding:
   confidence: high
   cnsa2: "Quantum-vulnerable key transport. Replace with ML-KEM-1024."
   fix: "Use KEM.getInstance(\"ML-KEM\") (JDK 24+) to agree a key, then AES-256-GCM."
+  #plain "RSA" means PKCS1Padding in every common provider
+  downgrade:
+    pattern: '"RSA(/\w+/PKCS1Padding)?"'
+    level: critical
+    note: "with PKCS#1 v1.5 padding, which is open to padding oracle attacks today: until it is replaced use RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
 ---
 id: java-weak-hash
 language: java
@@ -180,6 +185,22 @@ finding:
   confidence: high
   cnsa2: "Broken or deprecated cipher. CNSA 2.0 cipher: AES-256."
   fix: "Use Cipher.getInstance(\"AES/GCM/NoPadding\") with a 256-bit key."
+examples:
+  finds:
+    - |
+      import javax.crypto.Cipher;
+      Cipher c = Cipher.getInstance("DESede/CBC/PKCS5Padding");
+    - |
+      import javax.crypto.*;
+      Cipher c = Cipher.getInstance(
+          "Blowfish");
+  skips:
+    - |
+      import javax.crypto.Cipher;
+      Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+    - |
+      import javax.crypto.Cipher;
+      // Cipher.getInstance("DES") was used before
 ---
 id: java-tls-old
 language: java
@@ -349,8 +370,8 @@ match:
   requires_import:
     - "org.bouncycastle"
   patterns:
-    - '\bnew\s+(RSA|EC|Ed25519|Ed448|X25519|X448|DSA|DH)KeyPairGenerator\s*\('
-    - '\bnew\s+(ECDSASigner|ECNRSigner|Ed25519Signer|Ed25519ctxSigner|Ed25519phSigner|Ed448Signer|RSADigestSigner|PSSSigner|DSASigner|X25519Agreement|X448Agreement|ECDHBasicAgreement|ECDHCBasicAgreement|DHBasicAgreement|RSAEngine|RSABlindedEngine)\s*\('
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(RSA|EC|Ed25519|Ed448|X25519|X448|DSA|DH)KeyPairGenerator\s*\('
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(ECDSASigner|ECNRSigner|Ed25519Signer|Ed25519ctxSigner|Ed25519phSigner|Ed448Signer|RSADigestSigner|PSSSigner|DSASigner|X25519Agreement|X448Agreement|ECDHBasicAgreement|ECDHCBasicAgreement|DHBasicAgreement|RSAEngine|RSABlindedEngine|PKCS1Encoding|X931Signer)\s*\('
 finding:
   algorithm: RSA/EC/EdDSA/XDH/DSA/DH
   primitive: signature-or-key-agreement
@@ -358,6 +379,10 @@ finding:
   confidence: high
   cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87 (signatures), ML-KEM-1024 (key establishment)."
   fix: "BouncyCastle 1.79+ has MLDSASigner and MLKEMGenerator."
+  downgrade:
+    pattern: '\bPKCS1Encoding\s*\('
+    level: critical
+    note: "RSA with PKCS#1 v1.5 padding, which is open to padding oracle attacks today when it encrypts: until it is replaced use OAEPEncoding"
 ---
 id: java-lms
 language: java
@@ -432,7 +457,7 @@ match:
   requires_import:
     - "org.bouncycastle"
   patterns:
-    - '\bnew\s+(MD2|MD4|MD5|SHA1)Digest\s*\('
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(MD2|MD4|MD5|SHA1)Digest\s*\('
 finding:
   algorithm: MD2/MD4/MD5/SHA-1
   primitive: hash
@@ -453,7 +478,7 @@ match:
   requires_import:
     - "org.bouncycastle"
   patterns:
-    - '\bnew\s+(DES|DESede|RC4|RC2|Blowfish)Engine\s*\('
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(DES|DESede|RC4|RC2|Blowfish)Engine\s*\('
 finding:
   algorithm: DES/3DES/RC4/RC2/Blowfish
   primitive: cipher
@@ -495,3 +520,84 @@ finding:
   confidence: high
   cnsa2: "CNSA 2.0 algorithm."
   fix: "None needed."
+---
+id: java-old-block-cipher
+language: java
+description: CAST5, IDEA, Skipjack, TEA, XTEA or RC5 (JCA Cipher or BouncyCastle engine)
+match:
+  requires_import:
+    - "javax.crypto"
+    - "org.bouncycastle"
+  patterns:
+    - '\bCipher\.getInstance\s*\(\s*"(CAST5|IDEA|Skipjack|SKIPJACK|TEA|XTEA|RC5)\b'
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?(CAST5|IDEA|Skipjack|TEA|XTEA|RC532|RC564)Engine\s*\('
+finding:
+  algorithm: CAST5/IDEA/Skipjack/TEA/XTEA/RC5
+  primitive: cipher
+  level: high
+  confidence: high
+  cnsa2: "Old cipher, in nearly every form with 64-bit blocks, which leak data once a key has encrypted some gigabytes (Sweet32). CNSA 2.0 cipher: AES-256."
+  fix: "Use Cipher.getInstance(\"AES/GCM/NoPadding\") with a 256-bit key."
+examples:
+  finds:
+    - |
+      import javax.crypto.Cipher;
+      Cipher c = Cipher.getInstance("CAST5/CBC/PKCS5Padding", "BC");
+    - |
+      import org.bouncycastle.crypto.engines.XTEAEngine;
+      BlockCipher c = new XTEAEngine();
+  skips:
+    - |
+      import javax.crypto.Cipher;
+      Cipher c = Cipher.getInstance("CAST6/CBC/PKCS5Padding", "BC");
+---
+id: java-kcdsa
+language: java
+description: KCDSA or EC-KCDSA, the Korean signature standards (JCA names)
+match:
+  requires_import:
+    - "java.security"
+  patterns:
+    - '\b(Signature|KeyPairGenerator|KeyFactory)\.getInstance\s*\(\s*"[\w/-]*KCDSA\w*"'
+finding:
+  algorithm: EC-KCDSA/KCDSA
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable signature (discrete logarithm, like DSA and ECDSA). Replace with ML-DSA-87."
+  fix: "JDK 24+ Signature.getInstance(\"ML-DSA-87\"); BouncyCastle 1.79+ for older JDKs. For Korean public sector systems follow the KpqC algorithms (HAETAE, AIMer) as they are standardized."
+examples:
+  finds:
+    - |
+      import java.security.Signature;
+      Signature s = Signature.getInstance("SHA256withKCDSA");
+    - |
+      import java.security.KeyPairGenerator;
+      KeyPairGenerator g = KeyPairGenerator.getInstance("EC-KCDSA");
+---
+id: java-seed
+language: java
+description: SEED, the Korean block cipher (JCA Cipher or BouncyCastle engine)
+match:
+  requires_import:
+    - "javax.crypto"
+    - "org.bouncycastle"
+  patterns:
+    - '\b(Cipher|KeyGenerator)\.getInstance\s*\(\s*"SEED\b'
+    - '\bnew\s+(?:org\.bouncycastle\.[\w.]+\.)?SEEDEngine\s*\('
+finding:
+  algorithm: SEED
+  primitive: cipher
+  level: info
+  confidence: high
+  cnsa2: "Not broken, but SEED has only 128-bit keys and is not a CNSA 2.0 cipher. CNSA 2.0 cipher: AES-256."
+  fix: "Use AES-256-GCM, or ARIA with a 256-bit key where a Korean standard cipher is required."
+examples:
+  finds:
+    - |
+      import javax.crypto.Cipher;
+      Cipher c = Cipher.getInstance("SEED/CBC/PKCS5Padding");
+  skips:
+    - |
+      import javax.crypto.Cipher;
+      String seed = conf.get("SEED");

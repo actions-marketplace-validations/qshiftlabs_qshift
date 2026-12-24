@@ -1,0 +1,73 @@
+id: py-jose-classic-key
+language: python
+description: RSA, EC or OKP keys made with joserfc, Authlib or jwcrypto
+match:
+  requires_import:
+    - "joserfc"
+    - "authlib.jose"
+    - "jwcrypto"
+  patterns:
+    - '\b(RSAKey|ECKey|OKPKey)\.generate_key\s*\('
+    - '\bJWK\.generate\s*\([^)]*\bkty\s*=\s*[''"](RSA|EC|OKP)[''"]'
+finding:
+  algorithm: RSA/EC/EdDSA
+  primitive: signature-or-key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable key type. CNSA 2.0 replacements: ML-DSA-87, ML-KEM-1024."
+  fix: "Keep the algorithm configurable and tokens short-lived; switch to ML-DSA (RFC 9964) when your JOSE library supports it."
+  key_size_capture: 'RSAKey\.generate_key\s*\(\s*(\d+)'
+examples:
+  finds:
+    - "from joserfc.jwk import RSAKey\nkey = RSAKey.generate_key(2048)"
+    - "from jwcrypto import jwk\nkey = jwk.JWK.generate(kty='EC', crv='P-256')"
+  skips:
+    - "from joserfc.jwk import OctKey\nkey = OctKey.generate_key(256)"
+---
+id: py-jose-classic-encryption
+language: python
+description: Token encrypted with RSA or ECDH (python-jose, joserfc, Authlib, jwcrypto)
+match:
+  requires_import:
+    - "from jose"
+    - "import jose"
+    - "joserfc"
+    - "authlib.jose"
+    - "jwcrypto"
+  patterns:
+    #the signing algorithms are in py-jwt-classic-alg
+    - '[''"]alg[''"]\s*:\s*[''"](RSA1_5|RSA-OAEP(-256)?|ECDH-ES(\+A(128|192|256)KW)?)[''"]'
+finding:
+  algorithm: RSA/ECDH
+  primitive: kem
+  level: critical
+  confidence: medium
+  cnsa2: "Quantum-vulnerable: an encrypted token recorded today can be decrypted later. CNSA 2.0 replacement: ML-KEM-1024."
+  fix: "Prefer a shared key (dir, A256KW) where both sides are yours; keep the algorithm configurable until your JOSE library supports ML-KEM."
+examples:
+  finds:
+    - "from joserfc import jwe\nt = jwe.encrypt_compact({'alg': 'RSA-OAEP', 'enc': 'A256GCM'}, data, key)"
+  skips:
+    - "from joserfc import jwe\nt = jwe.encrypt_compact({'alg': 'A256KW', 'enc': 'A256GCM'}, data, key)"
+    - "from joserfc import jwt\ntoken = jwt.encode({'alg': 'ES256'}, claims, key)"
+---
+id: py-ecdsa-ecdh
+language: python
+description: ECDH key agreement with the ecdsa package
+match:
+  requires_import:
+    - "ecdsa"
+  patterns:
+    - '\bECDH\s*\(\s*(curve\s*=|(ecdsa\.)?(NIST|SECP|BRAINPOOL|Curve)\w+)'
+finding:
+  algorithm: ECDH
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable: traffic recorded today can be decrypted later. Replace with ML-KEM-1024."
+  fix: "Use ML-KEM from cryptography 48+ (mlkem.MLKEM1024PrivateKey) for key establishment."
+examples:
+  finds:
+    - "from ecdsa import ECDH, NIST256p\na = ECDH(curve=NIST256p)"
+  skips:
+    - "from cryptography.hazmat.primitives.asymmetric import ec\ns = key.exchange(ec.ECDH(), peer)"

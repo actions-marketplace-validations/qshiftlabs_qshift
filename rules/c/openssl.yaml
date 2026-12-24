@@ -81,6 +81,9 @@ match:
     #the getter stored or passed as a function pointer: {"ledger", EVP_sha1}
     - '\bEVP_(md4|md5|md5_sha1|sha1)\s*[,;)}]'
     - '\bEVP_MD_fetch\s*\([^)]*"(MD4|MD5|SHA1|SHA-1)"'
+    #looked up by NID or name: EVP_get_digestbynid(NID_sha1), EVP_get_digestbyname("md5")
+    - '\bEVP_get_digestbynid\s*\(\s*NID_(md4|md5|md5_sha1|sha1)\s*\)'
+    - '(?i)\bEVP_get_digestbyname\s*\(\s*"(md4|md5|sha1|sha-1)"'
   not_patterns:
     #a declaration or definition of the function itself (the library's own headers and source), not a call
     - '^\s*((OPENSSL_EXPORT|OPENSSL_DEPRECATED|OSSL_DEPRECATEDIN_\w+|DEPRECATEDIN_\w+|extern|static)\s+)*(const\s+)?(void|int|EVP_MD|EVP_CIPHER|unsigned\s+char)\s*\*?\s*(EVP_\w+|DES_\w+|RC4\w*|BF_\w+|MD[45]\w*|SHA1\w*)\s*\('
@@ -209,6 +212,13 @@ match:
   patterns:
     - '"(ML-KEM-512|ML-KEM-768|ML-DSA-44|ML-DSA-65|MLKEM512|MLKEM768)"'
     - '\b(SSL_CTX_set1_groups_list|SSL_set1_groups_list)\s*\([^,]+,\s*"(X25519MLKEM768|SecP256r1MLKEM768)'
+    #BoringSSL / AWS-LC group ids and HPKE KEMs
+    - '\bSSL_GROUP_X25519_MLKEM768\b'
+    - '\bEVP_hpke_mlkem768\s*\('
+  not_patterns:
+    #the library's own declarations and defines
+    - '^\s*(OPENSSL_EXPORT\b|#\s*define\s+SSL_GROUP_)'
+    - '^\s*(OPENSSL_EXPORT\s+)?const\s+EVP_HPKE_KEM\s*\*\s*EVP_hpke_\w+\s*\('
 finding:
   algorithm: ML-KEM-768/ML-DSA-65
   primitive: kem-or-signature
@@ -242,6 +252,11 @@ match:
   patterns:
     - '"(ML-KEM-1024|ML-DSA-87|MLKEM1024|SecP384r1MLKEM1024)"'
     - '\b(SSL_CTX_set1_groups_list|SSL_set1_groups_list)\s*\([^,]+,\s*"(MLKEM1024|SecP384r1MLKEM1024)'
+    - '\bSSL_GROUP_MLKEM1024\b'
+    - '\bEVP_hpke_mlkem1024\s*\('
+  not_patterns:
+    - '^\s*(OPENSSL_EXPORT\b|#\s*define\s+SSL_GROUP_)'
+    - '^\s*(OPENSSL_EXPORT\s+)?const\s+EVP_HPKE_KEM\s*\*\s*EVP_hpke_\w+\s*\('
 finding:
   algorithm: ML-KEM-1024/ML-DSA-87
   primitive: kem-or-signature

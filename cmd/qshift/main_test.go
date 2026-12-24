@@ -65,7 +65,7 @@ func TestScanJSON(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &res); err != nil {
 		t.Fatal(err)
 	}
-	if res.FilesScanned != 71 || len(res.Findings) != 325 {
+	if res.FilesScanned != 71 || len(res.Findings) != 326 {
 		t.Errorf("files %d, findings %d", res.FilesScanned, len(res.Findings))
 	}
 }
@@ -141,6 +141,29 @@ func TestRulesList(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "cs-rsa") || strings.Contains(out.String(), "py-") {
 		t.Errorf("rules list:\n%s", out.String())
+	}
+}
+
+func TestRulesTest(t *testing.T) {
+	var out, errOut bytes.Buffer
+	//the example of docs/rules.md must keep passing
+	if code := run([]string{"rules", "test", "--rules", filepath.Join("..", "..", "docs", "examples", "rules")}, &out, &errOut); code != exitOK {
+		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(out.String(), "ok    acme-seal-rsa-key (2 finds, 2 skips)") || !strings.Contains(out.String(), "2 rules tested, 0 failed") {
+		t.Errorf("rules test:\n%s", out.String())
+	}
+	out.Reset()
+	if code := run([]string{"rules", "test"}, &out, &errOut); code != exitOK || !strings.Contains(out.String(), "ok    java-weak-cipher") {
+		t.Errorf("built-in rules test, exit %d:\n%s", code, out.String())
+	}
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"mine.yaml": "id: mine\nlanguage: python\nmatch: {calls: [acme.new_rsa]}\nfinding: {algorithm: RSA, level: high}\nexamples: {finds: ['k = acme.other()']}\n---\nid: plain\nlanguage: python\nmatch: {calls: [acme.new_dsa]}\nfinding: {algorithm: DSA, level: high}\n",
+	})
+	out.Reset()
+	if code := run([]string{"rules", "test", "--rules", dir}, &out, &errOut); code != exitFindings || !strings.Contains(out.String(), "FAIL  mine") || !strings.Contains(out.String(), "no examples  plain") {
+		t.Errorf("failing rule, exit %d:\n%s", code, out.String())
 	}
 }
 

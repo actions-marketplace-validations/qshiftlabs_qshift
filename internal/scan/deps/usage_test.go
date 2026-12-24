@@ -3,6 +3,7 @@ package deps
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/qshiftlabs/qshift/internal/model"
@@ -135,5 +136,28 @@ func TestUsagePatterns(t *testing.T) {
 		if re == nil || re.MatchString(c.code) != c.want {
 			t.Errorf("%s %q: want %v", c.id, c.code, c.want)
 		}
+	}
+}
+
+func TestUsageRustRename(t *testing.T) {
+	got := scanUsage(t, map[string]string{
+		"Cargo.toml":  "[package]\nname = \"a\"\n\n[dependencies]\nring = \"0.17\"\n",
+		"src/main.rs": "use ring as r;\nfn main() { r::digest::digest(&r::digest::SHA256, b\"x\"); }\n",
+	})
+	if f, ok := got["ring"]; ok && f.Usage != UsageImported {
+		t.Errorf("ring: usage %q", f.Usage)
+	} else if !ok {
+		t.Error("ring: no finding")
+	}
+}
+
+func TestUsageNamesDirectDependency(t *testing.T) {
+	got := scanUsage(t, map[string]string{
+		"package-lock.json": `{"lockfileVersion": 3, "packages": {"": {"dependencies": {"server": "1"}}, "node_modules/server": {"version": "1.0.0", "dependencies": {"node-forge": "1"}}, "node_modules/node-forge": {"version": "1.3.1"}}}`,
+		"index.js":          "import s from 'server';\n",
+	})
+	f := got["node-forge"]
+	if f.Package == nil || f.Package.Via != "server" || !strings.Contains(f.Description, ". It comes in with server (npm ls node-forge shows every path).") {
+		t.Errorf("%+v", f)
 	}
 }

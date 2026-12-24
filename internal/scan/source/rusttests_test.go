@@ -69,3 +69,54 @@ fn after() {}
 		t.Errorf("--no-default-ignores: %+v", fs)
 	}
 }
+
+func TestRustTestModuleFiles(t *testing.T) {
+	const use = "use libp2p::noise;\nfn f() { let c = noise::Config::new(&k).unwrap(); }\n"
+	files := map[string]string{
+		"src/lib.rs":              "#[cfg(test)]\n#[allow(unused_mut)]\nmod tests;\nmod real;\npub mod net;\n" + use,
+		"src/tests.rs":            use,
+		"src/real.rs":             use,
+		"src/net.rs":              "#[cfg(any(test, feature = \"_test_utils\"))] pub mod helpers;\n#[cfg(test)]\n#[path = \"other.rs\"]\nmod moved;\n",
+		"src/net/helpers.rs":      use,
+		"src/net/helpers/deep.rs": use,
+		"src/net/other.rs":        use,
+		"src/net/real.rs":         use,
+		"src/testsx.rs":           use,
+	}
+	root := t.TempDir()
+	for rel, src := range files {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set := builtinSet(t)
+	paths := func(o Options) string {
+		fs, _, err := Scan(root, set, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, f := range fs {
+			s := f.Location.Path
+			if f.Suppressed {
+				s += "(test)"
+			}
+			out = append(out, s)
+		}
+		return strings.Join(out, ",")
+	}
+	//the #[path] module is left as it is
+	if got, want := paths(Options{}), "src/lib.rs,src/net/other.rs,src/net/real.rs,src/real.rs,src/testsx.rs"; got != want {
+		t.Errorf("default scan: %s, want %s", got, want)
+	}
+	if got, want := paths(Options{Tests: true}), "src/lib.rs,src/net/helpers.rs(test),src/net/helpers/deep.rs(test),src/net/other.rs,src/net/real.rs,src/real.rs,src/tests.rs(test),src/testsx.rs"; got != want {
+		t.Errorf("--tests: %s, want %s", got, want)
+	}
+	if got := paths(Options{NoDefaultIgnores: true}); strings.Contains(got, "(test)") || strings.Count(got, ",") != 7 {
+		t.Errorf("--no-default-ignores: %s", got)
+	}
+}

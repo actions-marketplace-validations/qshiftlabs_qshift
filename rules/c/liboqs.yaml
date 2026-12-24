@@ -6,6 +6,13 @@ match:
     - "oqs/"
   patterns:
     - '\bOQS_(KEM_alg_ml_kem_512|KEM_alg_ml_kem_768|SIG_alg_ml_dsa_44|SIG_alg_ml_dsa_65)\b'
+    #by name or through the algorithm's own functions: OQS_SIG_new("ML-DSA-65"), OQS_KEM_ml_kem_768_keypair(pk, sk)
+    - '\bOQS_(SIG|KEM)_new\s*\(\s*"(ML-KEM-512|ML-KEM-768|ML-DSA-44|ML-DSA-65)"'
+    - '\bOQS_(KEM_ml_kem_(512|768)|SIG_ml_dsa_(44|65))_(keypair|encaps|decaps|sign|verify)\w*\s*\('
+  not_patterns:
+    #liboqs's own declarations, definitions and name defines
+    - '^\s*(OQS_API\s+)?(extern\s+)?OQS_STATUS\s+OQS_\w+\s*\('
+    - '^\s*#\s*define\s+OQS_(SIG|KEM)_\w+'
 finding:
   algorithm: ML-KEM-768/ML-DSA-65
   primitive: kem-or-signature
@@ -22,6 +29,12 @@ match:
     - "oqs/"
   patterns:
     - '\bOQS_(KEM_alg_ml_kem_1024|SIG_alg_ml_dsa_87)\b'
+    - '\bOQS_(SIG|KEM)_new\s*\(\s*"(ML-KEM-1024|ML-DSA-87)"'
+    - '\bOQS_(KEM_ml_kem_1024|SIG_ml_dsa_87)_(keypair|encaps|decaps|sign|verify)\w*\s*\('
+  not_patterns:
+    #liboqs's own declarations, definitions and name defines
+    - '^\s*(OQS_API\s+)?(extern\s+)?OQS_STATUS\s+OQS_\w+\s*\('
+    - '^\s*#\s*define\s+OQS_(SIG|KEM)_\w+'
 finding:
   algorithm: ML-KEM-1024/ML-DSA-87
   primitive: kem-or-signature
@@ -45,6 +58,28 @@ finding:
   confidence: high
   cnsa2: "Pre-standard Kyber/Dilithium: the drafts before FIPS 203/204, not interoperable with ML-KEM/ML-DSA and not a CNSA 2.0 algorithm."
   fix: "Use OQS_KEM_alg_ml_kem_1024 and OQS_SIG_alg_ml_dsa_87."
+---
+id: c-liboqs-slh-dsa
+language: c
+description: SLH-DSA (FIPS 205) from liboqs
+match:
+  requires_import:
+    - "oqs/"
+  patterns:
+    - '\bOQS_SIG_alg_slh_dsa_\w+\b'
+    - '\bOQS_SIG_slh_dsa_\w+_(keypair|sign|verify)\w*\s*\('
+    - '\bOQS_SIG_new\s*\(\s*"SLH-DSA-[^"]*"'
+  not_patterns:
+    #liboqs's own declarations, definitions and name defines
+    - '^\s*(OQS_API\s+)?(extern\s+)?OQS_STATUS\s+OQS_\w+\s*\('
+    - '^\s*#\s*define\s+OQS_(SIG|KEM)_\w+'
+finding:
+  algorithm: SLH-DSA
+  primitive: signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum (FIPS 205), but not a CNSA 2.0 algorithm: CNSA 2.0 signs with ML-DSA-87, and with LMS/XMSS for firmware. liboqs says it is not for production use."
+  fix: "Use ML-DSA-87 where CNSA 2.0 applies, and move production code to OpenSSL 3.5+ or wolfSSL."
 ---
 id: c-falcon-sphincs
 language: c

@@ -66,3 +66,39 @@ finding:
   confidence: high
   cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
   fix: "Use SHA384.new() or SHA512.new() from Crypto.Hash."
+---
+id: py-pycryptodome-rsa-use
+language: python
+description: RSA encryption or signatures with an existing key with PyCryptodome / PyCrypto (PKCS#1 v1.5, OAEP, PSS)
+match:
+  requires_import:
+    - "Crypto.Signature"
+    - "Cryptodome.Signature"
+    - "Crypto.Cipher"
+    - "Cryptodome.Cipher"
+  patterns:
+    - '\b(pkcs1_15|PKCS1_v1_5|PKCS1_OAEP|pss)\.new\s*\('
+finding:
+  algorithm: RSA
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87 (signatures), ML-KEM-1024 (key establishment)."
+  fix: "pycryptodome 4.2+ has ML-KEM, 4.1+ ML-DSA; plan the move."
+---
+id: py-pycryptodome-dss
+language: python
+description: ECDSA or DSA signatures with PyCryptodome (Crypto.Signature.DSS)
+match:
+  requires_import:
+    - "Crypto.Signature"
+    - "Cryptodome.Signature"
+  patterns:
+    - '\bDSS\.new\s*\('
+finding:
+  algorithm: ECDSA/DSA
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable signature. Replace with ML-DSA-87."
+  fix: "pycryptodome 4.1+ has ML-DSA; plan the move."

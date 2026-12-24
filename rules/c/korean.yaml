@@ -1,0 +1,76 @@
+id: c-kpqc-signature
+language: c
+description: HAETAE or AIMer signatures (Korean KpqC algorithms)
+match:
+  patterns:
+    - '\bcryptolab_haetae[235]_(keypair|signature|sign|verify|open)\w*'
+    - '\bsamsungsds_aimer_?(128|192|256)[fs]_\w*(keypair|sign|verify|open)\w*'
+    - '\b(HAETAE|AIMER)_NAMESPACE\s*\(\s*(crypto_sign_)?(keypair|signature|verify)\s*\)'
+finding:
+  algorithm: HAETAE/AIMer
+  primitive: signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, chosen in Korea's KpqC competition (2025), but not a NIST standard and not in CNSA 2.0."
+  fix: "Fine where Korean rules ask for it; elsewhere use ML-DSA (ML-DSA-87 for National Security Systems)."
+examples:
+  finds:
+    - |
+      cryptolab_haetae5_keypair(vk, sk);
+    - |
+      #define crypto_sign_keypair AIMER_NAMESPACE(crypto_sign_keypair)
+  skips:
+    - |
+      haetae_shake256_stream_init(&state, seed, 0);
+---
+id: c-kpqc-kem
+language: c
+description: SMAUG-T or NTRU+ key encapsulation (Korean KpqC algorithms)
+match:
+  requires_import:
+    - "SMAUGT"
+    - "smaug_t"
+    - "smaugt"
+    - "ntruplus"
+    - "NTRUPLUS"
+  patterns:
+    - '\bSMAUGT_NAMESPACE\s*\(\s*(crypto_kem_)?(keypair|enc|dec)\s*\)'
+    - '\bcryptolab_smaug_?t\w*_(keypair|enc|dec)\b'
+    - '\bcrypto_kem_ntruplus_?\d+_(keypair|enc|dec)\b'
+finding:
+  algorithm: SMAUG-T/NTRU+
+  primitive: kem
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, chosen in Korea's KpqC competition (2025), but not a NIST standard and not in CNSA 2.0."
+  fix: "Fine where Korean rules ask for it; elsewhere use ML-KEM (ML-KEM-1024 for National Security Systems)."
+examples:
+  finds:
+    - |
+      #define crypto_kem_enc SMAUGT_NAMESPACE(enc)
+  skips:
+    - |
+      #define indcpa_enc SMAUGT_NAMESPACE(indcpa_enc)
+---
+id: c-seed
+language: c
+description: SEED, the Korean block cipher (OpenSSL or the KISA reference code)
+match:
+  patterns:
+    - '\bEVP_seed_(cbc|ecb|cfb|cfb128|ofb)\s*\('
+    - '\bSEED_(set_key|encrypt|cbc_encrypt|CBC_Encrypt|CTR_Encrypt|GCM_Encryption)\s*\('
+finding:
+  algorithm: SEED
+  primitive: cipher
+  level: info
+  confidence: high
+  cnsa2: "Not broken, but SEED has only 128-bit keys and is not a CNSA 2.0 cipher. CNSA 2.0 cipher: AES-256."
+  fix: "Use AES-256-GCM, or ARIA with a 256-bit key (EVP_aria_256_gcm) where a Korean standard cipher is required."
+examples:
+  finds:
+    - |
+      #include <openssl/evp.h>
+      EVP_EncryptInit_ex(ctx, EVP_seed_cbc(), NULL, key, iv);
+  skips:
+    - |
+      RAND_seed(buf, len);

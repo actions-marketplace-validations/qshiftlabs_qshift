@@ -141,3 +141,13 @@ func TestOpenSSL35KeepsTheList(t *testing.T) {
 		t.Errorf("removed list checklist: %s", c)
 	}
 }
+
+func TestChecklistRemovedLine(t *testing.T) {
+	r := Config("openssl.cnf", []byte("[system_default_sect]\nGroups = P-256:P-384\n"), testSet(t), Options{})
+	if len(r.Changes) != 1 {
+		t.Fatalf("%+v %+v", r.Changes, r.Manual)
+	}
+	if c := strings.Join(Checklist(r.Changes), "\n"); !strings.Contains(c, "nothing stops working") || strings.Contains(c, "will not start") {
+		t.Errorf("checklist: %s", c)
+	}
+}

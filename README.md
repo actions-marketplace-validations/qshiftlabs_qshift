@@ -4,7 +4,7 @@
 
 Post-quantum readiness scanner by QShift Labs. `qshift` finds quantum-vulnerable and weak cryptography in your code, shows what to replace it with, and grades it against CNSA 2.0.
 
-**[Website](https://qshiftlabs.com)** | **[Free server check](https://qshiftlabs.com/check)** | **[Scan in the browser](https://qshiftlabs.com/scan)** | **[183 open-source projects graded](https://qshiftlabs.com/open-source)** | **[Top 1000 websites](https://qshiftlabs.com/top-sites)** | **[Install](#install)** | **[GitHub Action](#github-action)**
+**[Website](https://qshiftlabs.com)** | **[Free server check](https://qshiftlabs.com/check)** | **[Scan in the browser](https://qshiftlabs.com/scan)** | **[250+ open-source projects tracked](https://qshiftlabs.com/open-source)** | **[Top 1000 websites](https://qshiftlabs.com/top-sites)** | **[Install](#install)** | **[GitHub Action](#github-action)**
 
 <p align="center"><img src="docs/images/scan.png" alt="qshift scan output: each finding with its file and line, the rule, the code and the fix, then the grade and the next step" width="820"></p>
 
@@ -16,12 +16,12 @@ Post-quantum readiness scanner by QShift Labs. `qshift` finds quantum-vulnerable
 <td width="50%" valign="top"><img src="docs/images/fix.png" alt="qshift fix showing the change of an nginx ssl_protocols line"><br><b><code>qshift fix</code></b> rewrites weak TLS lines in nginx, Apache and HAProxy configs. It shows the change first and writes only with <code>--write</code>; the GitHub Action can open it as a pull request.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><a href="https://qshiftlabs.com/open-source"><img src="docs/images/open-source.png" alt="Open-source tracker: grades of 183 well-known projects by group"></a><br><b><a href="https://qshiftlabs.com/open-source">Open-source tracker</a></b>: 183 well-known projects (Bitcoin Core, OpenSSH, curl, PostgreSQL, Vault...) scanned every week, each finding linked to its line.</td>
+<td width="50%" valign="top"><a href="https://qshiftlabs.com/open-source"><img src="docs/images/open-source.png" alt="Open-source tracker: grades of 250+ well-known projects by group"></a><br><b><a href="https://qshiftlabs.com/open-source">Open-source tracker</a></b>: 250+ well-known projects (Bitcoin Core, OpenSSH, curl, PostgreSQL, Vault...) scanned every week, each finding linked to its line.</td>
 <td width="50%" valign="top"><a href="https://qshiftlabs.com/top-sites"><img src="docs/images/top-sites.png" alt="Top websites page: share ready on both counts, with a grid of the four groups"></a><br><b><a href="https://qshiftlabs.com/top-sites">Top 1000 websites</a></b>, checked every month: who already uses post-quantum key exchange, and who still accepts settings that are weak today.</td>
 </tr>
 </table>
 
-Early development. Today it scans Python (cryptography with its ML-KEM and ML-DSA, PyCryptodome, hashlib, PyNaCl, Tink, rsa, liboqs-python), JavaScript/TypeScript (node:crypto, Web Crypto, crypto-js), Java/Kotlin (JCA, Bouncy Castle, Tink, Guava and Commons Codec hashes, XML signatures, bitcoinj, web3j, Sparrow drongo), Go (standard library, golang.org/x/crypto, Cloudflare CIRCL, Tink, go-ethereum crypto, btcec, BLS12-381, libp2p keys and libp2p Noise), C# (System.Security.Cryptography, SignedXml, NBitcoin, Nethereum), C/C++ (OpenSSL, wolfSSL, Mbed TLS and TF-PSA-Crypto including LMS, libsodium, Libgcrypt, GLib checksums, Windows CNG, liboqs, mlkem-native, BoringSSL's ML-KEM, ML-DSA, X-Wing and SLH-DSA, Crypto++, Botan), Rust (RustCrypto, ring, aws-lc-rs, rustls, openssl, native-tls, jsonwebtoken, oqs, pqcrypto, secp256k1), PHP (openssl, phpseclib, sodium, mcrypt, curl and stream TLS, php-jwt, lcobucci/jwt), Ruby (OpenSSL, Digest, RbNaCl, ed25519, jwt), Swift (CryptoKit, swift-crypto, Security, CommonCrypto, CryptoSwift, Swift-Sodium, URLSession and Network TLS, JWTKit), Erlang/Elixir (OTP crypto, public_key and ssl, erlang:md5, jose and Joken), Dart/Flutter (pointycastle, cryptography, webcrypto, package:crypto, encrypt, dart_jsonwebtoken) and Lua (OpenResty ngx, lua-resty-openssl, lua-resty-string, lua-resty-rsa, luaossl, lua-openssl, OpenSSL through the LuaJIT FFI, JWT algorithm lists) source code (also JSON Web Tokens accepted without a signature, `alg: none`, and keys, tokens, passwords and IVs made with a non-cryptographic random generator such as `Math.random`, Python `random`, `java.util.Random`, `System.Random`, `math/rand`, `rand()`, Erlang `rand:uniform`, Dart `Random()`, Lua `math.random`, `$RANDOM` or `Get-Random`; salts and nonces made that way are listed as notes, since many only have to be unique), server config files (nginx, Apache, HAProxy, Caddy, OpenSSH, OpenSSL, Postfix, Dovecot, WireGuard, OpenVPN, strongSwan, Libreswan, Kerberos, PostgreSQL, Java security settings, .NET web.config, Spring Boot application.properties and application.yml), Kubernetes manifests (cert-manager, ingress-nginx, Traefik, Istio, TLS Secrets, EncryptionConfiguration), Terraform (tls_private_key, AWS KMS and ACM, Google Cloud KMS, Azure Key Vault keys, load balancer TLS policies), Solidity signature checks (ecrecover, OpenZeppelin ECDSA, SignatureChecker and P256), key generation commands in shell and PowerShell scripts, Dockerfiles, Makefiles and CI workflows (openssl, ssh-keygen, gpg, New-SelfSignedCertificate, .NET RSA and ECDsa), dependency manifests and lock files, certificate and key files (PEM, DER, OpenSSH, and JSON Web Key files such as jwks.json), and live TLS and SSH servers, and writes text, JSON, SARIF 2.1.0, a CycloneDX 1.6/1.7 CBOM and a self-contained HTML report.
+Early development. Today it scans Python (cryptography with its ML-KEM and ML-DSA, PyCryptodome, hashlib, PyNaCl, Tink, rsa, liboqs-python, ecdsa, python-jose, joserfc, Authlib, jwcrypto), JavaScript/TypeScript (node:crypto, Web Crypto, crypto-js, jose, node-forge, tweetnacl, @noble), Java/Kotlin (JCA, Bouncy Castle, Tink, Guava and Commons Codec hashes, XML signatures, jose4j, Nimbus JOSE, JSch, Jasypt, bitcoinj, web3j, Sparrow drongo), Go (standard library, golang.org/x/crypto, Cloudflare CIRCL, Tink, go-ethereum crypto, btcec, BLS12-381, libp2p keys and libp2p Noise), C# (System.Security.Cryptography, SignedXml, NBitcoin, Nethereum), C/C++ (OpenSSL, wolfSSL, Mbed TLS and TF-PSA-Crypto including LMS, libsodium, Libgcrypt, GLib checksums, Windows CNG, liboqs, mlkem-native, OpenSSH's own key functions, the Korean HAETAE, AIMer, SMAUG-T and SEED, BoringSSL's ML-KEM, ML-DSA, X-Wing and SLH-DSA, Crypto++, Botan), Rust (RustCrypto, ring, aws-lc-rs, rustls, openssl, native-tls, jsonwebtoken, oqs, pqcrypto, secp256k1), PHP (openssl, phpseclib, sodium, mcrypt, curl and stream TLS, php-jwt, lcobucci/jwt), Ruby (OpenSSL, Digest, RbNaCl, ed25519, jwt), Swift (CryptoKit, swift-crypto, Security, CommonCrypto, CryptoSwift, Swift-Sodium, URLSession and Network TLS, JWTKit), Erlang/Elixir (OTP crypto, public_key and ssl, erlang:md5, jose and Joken), Dart/Flutter (pointycastle, cryptography, webcrypto, package:crypto, encrypt, dart_jsonwebtoken) and Lua (OpenResty ngx, lua-resty-openssl, lua-resty-string, lua-resty-rsa, luaossl, lua-openssl, OpenSSL through the LuaJIT FFI, JWT algorithm lists) source code (also JSON Web Tokens accepted without a signature, `alg: none`, and keys, tokens, passwords and IVs made with a non-cryptographic random generator such as `Math.random`, Python `random`, `java.util.Random`, `System.Random`, `math/rand`, `rand()`, Erlang `rand:uniform`, Dart `Random()`, Lua `math.random`, `$RANDOM` or `Get-Random`; salts and nonces made that way are listed as notes, since many only have to be unique), server config files (nginx, Apache, HAProxy, Caddy, OpenSSH, OpenSSL, Postfix, Dovecot, WireGuard, OpenVPN, strongSwan, Libreswan, Kerberos, PostgreSQL, Java security settings, .NET web.config, Spring Boot application.properties and application.yml), Kubernetes manifests (cert-manager, ingress-nginx, Traefik, Istio, TLS Secrets, EncryptionConfiguration), Terraform (tls_private_key, AWS KMS and ACM, Google Cloud KMS, Azure Key Vault keys, load balancer TLS policies), Solidity signature checks (ecrecover, OpenZeppelin ECDSA, SignatureChecker and P256), key generation commands in shell and PowerShell scripts, Dockerfiles, Makefiles and CI workflows (openssl, ssh-keygen, gpg, New-SelfSignedCertificate, .NET RSA and ECDsa), dependency manifests and lock files, certificate and key files (PEM, DER, OpenSSH, and JSON Web Key files such as jwks.json), and live TLS and SSH servers, and writes text, JSON, SARIF 2.1.0, a CycloneDX 1.6/1.7 CBOM and a self-contained HTML report.
 
 ## Usage
 
@@ -41,11 +41,11 @@ qshift scan app.tar                # a container image saved with docker save or
   --fail-on-partial                # exit 1 when code in a language without rules was found or files could not be read
   --write-baseline FILE            # record today's findings (commit the file)
   --baseline FILE                  # findings in FILE do not count for --fail-on: CI fails only on new ones
-  --rules ./my-rules               # extra YAML rules
+  --rules ./my-rules               # extra YAML rules, e.g. for your company's own crypto library (docs/rules.md)
   --no-gitignore                   # also scan what .gitignore excludes (build output, bundles, caches)
   --staged                         # only the files staged for the next commit (git), for a pre-commit hook
   --tests                          # also scan test and example code (the folders and files below); its findings are shown, marked "test or example code", but not graded
-  --no-default-ignores             # also scan test and fixture folders and files (*_test.go, test_*.py, *.spec.ts, *_spec.lua, Ruby, Lua and JavaScript files in spec/, t/ folders (Perl and OpenResty tests), folders whose name starts with test or ends in tests, -test or _test, regress, examples, samples, test vector folders (vectors, cryptography_vectors; a folder with mostly code and no generator scripts is scanned), fuzz targets and corpora (fuzz, oss-fuzz, fuzz_targets, corpus), bundled release copies such as curl-8.23.0 and bundled crypto library copies such as bitcoin's src/secp256k1, Rust items under #[cfg(test)], ...), vendor, third_party, node_modules
+  --no-default-ignores             # also scan test and fixture folders and files (*_test.go, test_*.py, *.spec.ts, *_spec.lua, Ruby, Lua and JavaScript files in spec/, t/ folders (Perl and OpenResty tests), folders whose name starts with test or ends in tests, -test or _test, regress, examples, samples, e2e, benchmark folders (benches, benchmark, benchmarks), test vector folders (vectors, cryptography_vectors; a folder with mostly code and no generator scripts is scanned), fuzz targets and corpora (fuzz, oss-fuzz, fuzz_targets, corpus), bundled release copies such as curl-8.23.0 and bundled crypto library copies such as bitcoin's src/secp256k1, Rust items under #[cfg(test)] and the module files a #[cfg(test)] mod declares, ...), vendor, third_party, node_modules
   --no-dependencies                # skip dependency manifests and lock files
   --no-snippets                    # leave the lines of code out of every report and upload
   --config file.yml | --no-config  # default: .qshift.yml or .qshift.yaml in the scanned folder
@@ -62,6 +62,7 @@ qshift fix [path] [--write]        # rewrite weak TLS lines in server configs (s
 qshift diff OLD.json NEW.json      # what is new, what is fixed, better or worse (--fail-on LEVEL for new findings)
 qshift logs access.log [more.gz]   # which TLS groups the clients got (nginx $ssl_curve): post-quantum share, classic clients (see Access logs)
 qshift rules list [--language python]
+qshift rules test --rules ./my-rules # run the examples in your own rule files (docs/rules.md)
 qshift serve --listen 127.0.0.1:8080 # plain HTTP service the website's free server check calls; put TLS in front of it
   --ports 443,8443,22 --max 4      # needs QSHIFT_PROBE_TOKEN; GET /v1/probe?target=HOST&profile=cnsa2
   --timeout 6s --allow-private     # per connection; --allow-private also checks private addresses (test servers only)
@@ -138,7 +139,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: qshiftlabs/qshift@v0.2.66
+      - uses: qshiftlabs/qshift@v0.2.67
         with:
           fail-on: high          # fail on weak crypto; critical also fails on RSA/ECC
 ```
@@ -187,7 +188,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.66
+    uses: qshiftlabs/qshift/.github/workflows/verified-scan.yml@v0.2.67
     secrets:
       upload-key: ${{ secrets.QSHIFT_KEY }}
 ```
@@ -200,7 +201,7 @@ Add to `.gitlab-ci.yml`:
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/qshiftlabs/qshift/v0.2.66/ci/gitlab/qshift.gitlab-ci.yml
+  - remote: https://raw.githubusercontent.com/qshiftlabs/qshift/v0.2.67/ci/gitlab/qshift.gitlab-ci.yml
 ```
 
 The `qshift` job runs in merge requests and on the default branch. Its findings show in the merge request's Code Quality report, on every GitLab plan; new findings are told from old ones by `--codequality`'s fingerprints, which do not move with line numbers. The HTML, JSON, SARIF, CBOM and Markdown reports are kept as job artifacts. Change the job with variables: `QSHIFT_FAIL_ON` (critical, high or medium), `QSHIFT_PATH`, `QSHIFT_PROFILE`, `QSHIFT_VERSION`, `QSHIFT_ARGS`. Outside the template, `qshift scan --codequality FILE` writes the same report.
@@ -309,6 +310,8 @@ nginx/site.conf:5  conf-groups-no-pq
   + ssl_ecdh_curve auto;
 ```
 
+With `--go` it also changes Go code that uses crypto/tls: a `MinVersion` below TLS 1.2 becomes `tls.VersionTLS12`, and `tls.X25519MLKEM768` goes first in a `CurvePreferences` list that has no post-quantum group, only where go.mod says Go 1.24 or newer (older versions do not have it). Tests, generated files, versions set under an `if` or `case` (somebody's setting) and files that also cap `MaxVersion` below TLS 1.2 are left alone. The GitHub Action does not use it.
+
 In the GitHub Action, `fix-pr: true` does the same on the runner and opens one pull request on its own branch with a table of the changes and the checklist as boxes to tick; later runs update that pull request. Run it on `push` to the default branch or on a schedule:
 
 ```yaml
@@ -317,7 +320,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v5
-  - uses: qshiftlabs/qshift@v0.2.66
+  - uses: qshiftlabs/qshift@v0.2.67
     with:
       fix-pr: true
 ```
@@ -367,7 +370,7 @@ Caddy (2.11) logs the TLS version and cipher but not the group, so its logs cann
 | Swift / iOS | `Package.swift`, `Package.resolved`, `Podfile`, `Podfile.lock` |
 | Linux packages (container images) | `var/lib/dpkg/status` and `status.d/` (Debian, Ubuntu, distroless), `lib/apk/db/installed` (Alpine) |
 
-A lock file wins over the manifests in its folder and below, so the version reported is the one installed. A range such as `cryptography>=42` is reported when it still allows a version without post-quantum support (confidence medium); an unpinned name is not, because the newest release is installed. Versions with support are listed as `ok`, so the inventory and the CBOM show every crypto library.
+A lock file wins over the manifests in its folder and below, so the version reported is the one installed. With an npm lock file (npm 7 and newer) a finding for a package that only comes in through another one names your direct dependency that brings it, the one to update. A range such as `cryptography>=42` is reported when it still allows a version without post-quantum support (confidence medium); an unpinned name is not, because the newest release is installed. Versions with support are listed as `ok`, so the inventory and the CBOM show every crypto library.
 
 Levels: `medium` for a version that cannot do the migration yet (for example `cryptography` before 48, Bouncy Castle before 1.79, OpenSSL before 3.5, rustls before 0.23.27, swift-crypto before 4.0), `high` for an abandoned library with known flaws (PyCrypto), `info` for libraries with only classic algorithms or meant for prototypes (node-forge, ring, libsodium, CryptoSwift, rbnacl, liboqs). `go.mod` also gets checks of its own: a `go` line before 1.24 keeps the hybrid ML-KEM key exchange of `crypto/tls` off for the programs built from the module (`go-mod-pq-tls-off`), and `godebug tlsmlkem=0` is reported like the same setting in code. A module on 1.24 or newer whose own code uses TLS gets an `info` note instead (`go-tls-hybrid-default`): `crypto/tls` offers the hybrid X25519MLKEM768 by default. It is listed, with `via` naming the default, but not graded, since the code does not choose it and the other side must support it too. Each library finding also says whether the code imports it (`usage` in JSON: `imported` or `not-imported`, looked up in the source files of that language). A library without post-quantum support that nothing imports came in with another package: it is reported as `info` and does not count for the grade; weak-today findings keep their level. A pinned OpenSSL or Mbed TLS version from a release branch that no longer gets security fixes is `high` (`dep-end-of-support`, for example OpenSSL 1.1.1 or 3.0); `qshift probe` reports the same for an OpenSSL version a web server names in its Server header (`tls-server-end-of-support`, `medium` for a distribution build such as `-fips`, which may still be patched). The library table is `internal/scan/deps/libraries.yaml`, the support dates `internal/support/support.go`.
 
@@ -419,7 +422,7 @@ Patterns work as in `.gitignore`: a name without `/` matches at any depth, `**` 
 ```yaml
 repos:
   - repo: https://github.com/qshiftlabs/qshift
-    rev: v0.2.66
+    rev: v0.2.67
     hooks:
       - id: qshift
 ```
@@ -499,16 +502,16 @@ For recall there is now an answer key: the [QCI CBOM Benchmark](https://github.c
 
 The first run (0.2.16, 141 of 410, 4 false alarms) showed what to fix, all in 0.2.17: Java ML-DSA was reported under the joint name "ML-KEM or ML-DSA", the OpenSSL name DES-CBC3-SHA as DES instead of 3DES, and weak cipher suites set in Go code (tls.Config CipherSuites) or with OpenSSL SSL_CTX_set_cipher_list in C were not reported at all. The CBOM now also lists the cipher suites of such a line under the TLS protocol. From 0.2.17 to 0.2.33 the count went from 153 to 161 through the rules for JWK key files, Kubernetes TLS secrets and Terraform key resources, and to 176 in 0.2.34: config lines that enable several key exchanges or TLS versions (an SSH `KexAlgorithms` list, an IKE proposal, `ssl_protocols TLSv1 TLSv1.1`) now give the CBOM one entry per algorithm instead of one group name, HAProxy `tune.ssl.default-dh-param 1024` and Spring Boot `enabled-protocols` are read, and LMS signatures from Mbed TLS count as post-quantum. 0.2.35 reaches 205: Java JKS and JCEKS keystores and truststores are opened for their certificates (private keys stay closed), certificates and public keys pasted into source files are read, LMS and XMSS keys and signatures (Java, Python, key files) count as post-quantum, Go `tls.X25519MLKEM768` and the other hybrid groups are graded, the CBOM lists hybrid key exchanges by name and names certificate signatures the JCA way (`SHA1withRSA`) so the hash shows, an algorithm or key size held in a constant of the same file is followed to the call that uses it, and renamed OpenSSH keys such as `deploy_id_ed25519` are read. A self-signed certificate with a SHA-1 signature is now listed as a note (`cert-sig-weak-hash-self`), since nothing checks a self-signed certificate's own signature. 0.2.36 reaches 232: hash and cipher functions passed around by name instead of called (`hashlib.md5` in a table, `MD5.Create` as a factory, `EVP_sha1` in a C struct, Go `crypto.SHA1` values), an algorithm passed through a small wrapper function or given as a parameter default in the same file, settings read from the environment with a weak default, hash setting constants such as `TOKEN_DIGEST = "sha1"`, key algorithms read from a Java `.properties` file, secp256k1 and brainpool key files, and copies of `sshd_config` under other names, whose classic host keys are listed as notes. 0.2.37 reaches 356: the CBOM now also lists the cryptography that is fine to keep, as inventory without a level (see Usage), which the benchmark counts; findings and grades did not change. Run it yourself: in the benchmark's `corpus/` folder run `qshift scan --format cbom . > qshift.cdx.json`, then `python tools/score.py qshift.cdx.json --exclude-custom`. For reference, the benchmark's own results table (testbench 2.6.7) lists QCI's own scanner at 79% found and 99.7% precision, a grep baseline at 67% and 62%, and cdxgen at 5% and 100%.
 
-A second answer key with negative cases is [groundtruth-pqc](https://github.com/staraysiv/groundtruth-pqc) (commit `ad9c756`, 2026-12-19): 326 hand-labelled assets in small Python, Java, Go and C programs, sorted into direct uses, aliases (renamed imports), wrappers (crypto behind a helper) and runtime config, plus files that only mention crypto in comments or strings. It scores the CBOM per asset: same file, same algorithm family, line within one. qshift 0.2.65, the blind run before any change for this benchmark, scored 155 of 326 (48%) at 89% precision; 15 of its 20 false alarms had one cause, a finding named after its rule group ("ML-KEM-768/ML-DSA-65", "X25519/Ed25519") when the line itself shows which one it is. qshift 0.2.66 names the one algorithm the line shows, and has rules for BoringSSL's ML-KEM, ML-DSA, X-Wing and SLH-DSA functions, Bouncy Castle's lightweight ML-KEM, ML-DSA, digest and engine classes, liboqs-python, PyCryptodome hashes and Go `x/crypto/md4` and `blowfish`:
+A second answer key with negative cases is [groundtruth-pqc](https://github.com/staraysiv/groundtruth-pqc) (commit `ad9c756`, 2026-12-19): 326 hand-labelled assets in small Python, Java, Go and C programs, sorted into direct uses, aliases (renamed imports), wrappers (crypto behind a helper) and runtime config, plus files that only mention crypto in comments or strings. It scores the CBOM per asset: same file, same algorithm family, line within one. qshift 0.2.65, the blind run before any change for this benchmark, scored 155 of 326 (48%) at 89% precision; 15 of its 20 false alarms had one cause, a finding named after its rule group ("ML-KEM-768/ML-DSA-65", "X25519/Ed25519") when the line itself shows which one it is. qshift 0.2.66 names the one algorithm the line shows, and has rules for BoringSSL's ML-KEM, ML-DSA, X-Wing and SLH-DSA functions, Bouncy Castle's lightweight ML-KEM, ML-DSA, digest and engine classes, liboqs-python, PyCryptodome hashes and Go `x/crypto/md4` and `blowfish`. With 0.2.67, which also follows Go import aliases and simple C defines and has rules for Go `x/crypto/ssh`, NaCl, CIRCL and Tink's ML-DSA, the scores are:
 
 | Language | Precision | Recall | F1 |
 |---|---|---|---|
-| Python | 96% | 66% (45 of 68) | 78% |
-| Java | 98% | 57% (45 of 79) | 72% |
-| Go | 100% | 51% (36 of 70) | 68% |
-| C | 97% | 54% (59 of 109) | 69% |
+| Python | 100% | 75% (51 of 68) | 86% |
+| Java | 98% | 62% (49 of 79) | 76% |
+| Go | 100% | 74% (52 of 70) | 85% |
+| C | 97% | 62% (68 of 109) | 76% |
 
-No false alarm on the negative cases, and the CBOM passes the benchmark's CycloneDX check. About half of what is missed (71 of 141) is crypto that is fine to keep (AES, ChaCha20, HMAC, SHA-2, key derivation and password hashes) from libraries qshift has no inventory rules for yet (Mbed TLS, BoringSSL, wolfCrypt, Tink, Spring Security). Most of the rest is crypto reached through a wrapper, an alias or runtime config (41: a hash picked from a dispatch table, a key type read from the environment), the X25519 half of hybrid key exchanges, which qshift lists as part of the hybrid, and a few libraries without rules yet (Go `x/crypto/ssh` key exchange lists, Tink's post-quantum keys, Ed448). The table above is not a blind score: the naming fix and the new rules were made while looking at this corpus and its misses, so compare it with other tools with that in mind (0.2.65's blind F1 was 71% Python, 62% Java, 64% Go, 55% C). For reference, the benchmark's own leaderboard (v0.24) lists the best published F1 of the 13 scanners it runs, its regex baseline included, at 72% for Python, 67% Java, 66% Go and 59% C. Run it yourself: `qshift scan corpus --cbom qshift.cdx.json` in the benchmark folder, then `python3 -m scoring.gate qshift.cdx.json`.
+No false alarm on the negative cases, and the CBOM passes the benchmark's CycloneDX check. Most of what is missed is crypto that is fine to keep (AES, HMAC, SHA-2, key derivation) from libraries qshift has no inventory rules for yet (Mbed TLS, wolfCrypt, Spring Security), crypto reached through a wrapper or runtime config (a hash picked from a dispatch table, a key type read from the environment), and the X25519 half of hybrid key exchanges, which qshift lists as part of the hybrid. The table above is not a blind score: the naming fix and the new rules were made while looking at this corpus and its misses, so compare it with other tools with that in mind (0.2.65's blind F1 was 71% Python, 62% Java, 64% Go, 55% C). For reference, the benchmark's own leaderboard (v0.24) lists the best published F1 of the 13 scanners it runs, its regex baseline included, at 72% for Python, 67% Java, 66% Go and 59% C. Run it yourself: `qshift scan corpus --cbom qshift.cdx.json` in the benchmark folder, then `python3 -m scoring.gate qshift.cdx.json`.
 
 ## Listed in
 
