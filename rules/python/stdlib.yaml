@@ -95,21 +95,35 @@ finding:
 ---
 id: py-jwt-classic-alg
 language: python
-description: JWT signed with RSA or ECDSA (PyJWT)
+description: JWT signed with RSA, ECDSA or EdDSA (PyJWT, python-jose, joserfc, Authlib, jwcrypto)
 match:
   requires_import:
     - "import jwt"
     - "from jwt"
+    - "from jose"
+    - "import jose"
+    - "joserfc"
+    - "authlib.jose"
+    - "jwcrypto"
   patterns:
-    - 'algorithms?\s*=\s*\[?[^\]]*[''"](RS|PS|ES)(256|384|512)[''"]'
+    - 'algorithms?\s*=\s*\[?[^\]]*[''"]((RS|PS|ES)(256|384|512)|EdDSA)[''"]'
+    - '[''"]alg[''"]\s*:\s*[''"]((RS|PS|ES)(256|384|512)|EdDSA)[''"]'
     - '\bjwt\.encode\s*\(.*[''"](RS|PS|ES)(256|384|512)[''"]'
 finding:
-  algorithm: RSA/ECDSA (JWT)
+  algorithm: RSA/ECDSA/EdDSA (JWT)
   primitive: signature
   level: critical
   confidence: medium
   cnsa2: "Quantum-vulnerable signature. ML-DSA for JOSE is standardized (RFC 9964); plan ML-DSA-87 once your JWT library supports it."
   fix: "Keep the algorithm configurable and short-lived tokens; track ML-DSA for JOSE and switch when libraries support it."
+examples:
+  finds:
+    - "import jwt\ntoken = jwt.encode(claims, key, algorithm='RS256')"
+    - "from jose import jwt\ntoken = jwt.encode(claims, key, algorithm='RS256')"
+    - "from joserfc import jwt\ntoken = jwt.encode({'alg': 'ES256'}, claims, key)"
+    - "from authlib.jose import jwt\ntoken = jwt.encode({'alg': 'EdDSA'}, claims, key)"
+  skips:
+    - "from jose import jwt\ntoken = jwt.encode(claims, key, algorithm='HS256')"
 ---
 id: py-paramiko-classic-key
 language: python
