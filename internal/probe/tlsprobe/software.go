@@ -114,7 +114,7 @@ func detectSoftware(res *Result, addr string, opts Options) {
 	if err != nil {
 		return
 	}
-	req.Header.Set("User-Agent", "qshift-probe")
+	req.Header.Set("User-Agent", userAgent)
 	req.Close = true
 	if req.Write(conn) != nil {
 		return

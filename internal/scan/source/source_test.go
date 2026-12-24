@@ -675,7 +675,7 @@ func TestRuleCases(t *testing.T) {
 	}
 }
 
-// every built-in rule needs a hit in the corpus or a positive rule case
+// every built-in rule needs a hit in the corpus, a positive rule case or an example it finds (TestBuiltinRuleExamples)
 func TestEveryRuleHasACase(t *testing.T) {
 	set := builtinSet(t)
 	hit := map[string]bool{}
@@ -692,13 +692,22 @@ func TestEveryRuleHasACase(t *testing.T) {
 		}
 	}
 	for _, r := range set.All() {
-		if !hit[r.ID] {
+		if !hit[r.ID] && (r.Examples == nil || len(r.Examples.Finds) == 0) {
 			t.Errorf("rule %s has no corpus hit and no rule case", r.ID)
 		}
 	}
 }
 
 var ruleCases = []ruleCase{
+	{"java rsa pkcs1", "A.java", "java", "import javax.crypto.Cipher;\nCipher c = Cipher.getInstance(\"RSA/ECB/PKCS1Padding\");\n", []string{"java-cipher-rsa"}, model.LevelCritical},
+	{"java x9.31 signature", "A.java", "java", "import java.security.Signature;\nSignature s = Signature.getInstance(\"SHA256withRSA/X9.31\", \"BC\");\n", []string{"java-signature-classic"}, model.LevelCritical},
+	{"java bc pkcs1 encoding", "A.java", "java", "import org.bouncycastle.crypto.encodings.PKCS1Encoding;\nAsymmetricBlockCipher c = new PKCS1Encoding(engine);\n", []string{"java-bouncycastle-classic"}, model.LevelCritical},
+	{"python seed is not broken", "a.py", "python", "from cryptography.hazmat.decrepit.ciphers import algorithms\nc = algorithms.SEED(key)\n", []string{"py-cryptography-weak-cipher"}, model.LevelInfo},
+	{"js noble hybrid kem", "a.ts", "javascript", "import { ml_kem768_x25519 } from '@noble/post-quantum/hybrid.js';\nconst k = ml_kem768_x25519.keygen();\n", []string{"js-noble-pq-below-cnsa2"}, model.LevelMedium},
+	{"js default min version", "a.js", "javascript", "const tls = require('tls');\ntls.DEFAULT_MIN_VERSION = 'TLSv1';\n", []string{"js-node-tls-old"}, model.LevelHigh},
+	{"rust renamed crate", "a.rs", "rust", "use ring as r;\nlet k = r::signature::RsaKeyPair::from_pkcs8(der)?;\n", []string{"rust-ring-rsa"}, model.LevelCritical},
+	{"rust renamed crate path", "a.rs", "rust", "use p256 as curve;\nlet k = curve::ecdsa::SigningKey::random(&mut rng);\n", []string{"rust-ecc"}, model.LevelCritical},
+	{"rust renamed crate nested name", "a.rs", "rust", "use ring as r;\nlet k = my::r::thing();\nlet x = 5 as u8;\n", nil, ""},
 	{"rust vodozemac olm", "olm.rs", "rust", "use vodozemac::{olm::Account, Curve25519PublicKey};\nlet account = Account::new();\n", []string{"rust-vodozemac-x25519"}, model.LevelCritical},
 	{"rust vodozemac megolm only", "group.rs", "rust", "use vodozemac::megolm::{GroupSession, InboundGroupSession};\nlet s = GroupSession::new(Default::default());\n", nil, ""},
 	{"rust vodozemac signature", "sig.rs", "rust", "use vodozemac::Ed25519Signature;\nfn check(s: &[u8]) {}\n", []string{"rust-vodozemac-ed25519"}, model.LevelCritical},

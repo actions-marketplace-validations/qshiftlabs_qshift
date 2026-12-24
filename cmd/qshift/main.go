@@ -61,10 +61,11 @@ Usage:
                                certificate and key files; reads .qshift.yml from the folder
                                a container image saved with docker save or podman save
                                (.tar or .tar.gz) is unpacked and scanned with its packages
-  qshift fix [path] [--write] [--backup DIR]
+  qshift fix [path] [--write] [--backup DIR] [--go]
                                rewrite weak TLS lines in server configs (nginx, Apache,
                                HAProxy, Caddy, Dovecot, Postfix, OpenSSL); a change is kept
-                               only when a rescan of the file is clean; shows a diff by default
+                               only when a rescan of the file is clean; shows a diff by default;
+                               --go also changes crypto/tls settings in Go code
   qshift probe TARGET... [flags]
                                check live servers: host[:port] or tls://host:port
                                (TLS, port 443 by default), ssh://host[:port],

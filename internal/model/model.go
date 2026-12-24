@@ -129,6 +129,8 @@ type PackageInfo struct {
 	Version string `json:"version,omitempty"`
 	Exact   bool   `json:"exact,omitempty"`
 	PURL    string `json:"purl,omitempty"`
+	// Via is the direct dependency that brings the package in, when the project does not name it itself
+	Via string `json:"via,omitempty"`
 }
 
 // CertInfo is a short description of one X.509 certificate.

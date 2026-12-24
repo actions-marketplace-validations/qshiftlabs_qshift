@@ -1,0 +1,62 @@
+id: c-openssh-key
+language: c
+description: RSA, ECDSA or Ed25519 keys with OpenSSH's own key functions (sshkey_generate, sshkey_new, key type table)
+match:
+  requires_import:
+    - "sshkey"
+  patterns:
+    - '\bsshkey_(generate|new)\s*\(\s*KEY_(RSA|ECDSA|ED25519)(_SK)?\b'
+    - '&sshkey_(rsa|ecdsa|ed25519)(_\w+)?_impl\b'
+  not_patterns:
+    - '_cert_impl\b'
+finding:
+  algorithm: RSA/ECDSA/Ed25519
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable signature. CNSA 2.0 signature algorithm: ML-DSA-87."
+  fix: "Keep it for today's peers and plan the ML-DSA key types OpenSSH is adding (KEY_MLDSA...); key exchange comes first and is already post-quantum in OpenSSH 9.9+."
+examples:
+  finds:
+    - |
+      #include "sshkey.h"
+      r = sshkey_generate(KEY_RSA, 3072, &key);
+    - |
+      #include "sshkey.h"
+      const struct sshkey_impl * const keyimpls[] = {
+        &sshkey_ed25519_impl,
+      };
+  skips:
+    - |
+      #include "sshkey.h"
+      if (key->type == KEY_RSA)
+        k = sshkey_new(KEY_UNSPEC);
+---
+id: c-openssh-kex-classic
+language: c
+description: Classic SSH key exchange method in OpenSSH's method table (Diffie-Hellman, ECDH on NIST curves, X25519)
+match:
+  requires_import:
+    - "kex.h"
+  patterns:
+    - '^\s*\{\s*KEX_(DH\d+(_\w+)?|DHGEX_\w+|ECDH_SHA2_\w+|CURVE25519_\w+)\s*,'
+finding:
+  algorithm: DH/ECDH/X25519
+  primitive: key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable key exchange: a session recorded today can be decrypted later. CNSA 2.0 key establishment: ML-KEM-1024."
+  fix: "Keep mlkem768x25519-sha256 first in the default list and drop the classic methods once every peer has a hybrid one."
+examples:
+  finds:
+    - |
+      #include "kex.h"
+      static const struct kexalg kexalgs[] = {
+        { KEX_CURVE25519_SHA256, KEX_C25519_SHA256, 0, SSH_DIGEST_SHA256, KEX_NOT_PQ },
+      };
+  skips:
+    - |
+      #include "kex.h"
+      static const struct kexalg kexalgs[] = {
+        { KEX_MLKEM768X25519_SHA256, KEX_KEM_MLKEM768X25519_SHA256, 0, SSH_DIGEST_SHA256, KEX_IS_PQ },
+      };

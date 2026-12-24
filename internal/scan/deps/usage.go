@@ -25,7 +25,7 @@ var usageLangs = map[string]struct {
 	"maven":    {[]string{".java", ".kt", ".kts", ".scala", ".groovy"}, `(?m)^[ \t]*import[ \t]+(?:static[ \t]+)?(?:%s)\.`},
 	"nuget":    {[]string{".cs", ".vb", ".fs"}, `(?m)^[ \t]*(?:global[ \t]+)?(?:using|Imports|open)[ \t]+(?:static[ \t]+)?(?:%s)\b`},
 	"golang":   {[]string{".go"}, `"(?:%s)(?:/[^"]*)?"`},
-	"cargo":    {[]string{".rs"}, `\b(?:%s)::`},
+	"cargo":    {[]string{".rs"}, `\b(?:%s)(?:::|\s+as\s+\w+\s*;)`},
 	"composer": {[]string{".php"}, `(?:^|[\s\\(])(?:%s)\\`},
 	"conan":    {cExts, `(?m)^[ \t]*#[ \t]*include[ \t]*[<"](?:%s)[/.]`},
 	"vcpkg":    {cExts, `(?m)^[ \t]*#[ \t]*include[ \t]*[<"](?:%s)[/.]`},
@@ -149,15 +149,20 @@ func MarkUsage(fs []model.Finding, list []walk.File, onSkip func(string, error))
 		}
 		if m.hit != "" {
 			f.Usage = UsageImported
-			f.Description += " The code imports it (" + m.hit + ")."
+			addSentence(f, "The code imports it ("+m.hit+").")
 			continue
 		}
 		f.Usage = UsageNotImported
+		origin := ": it comes in with another package"
+		if f.Package.Via != "" {
+			//evaluate already named it
+			origin = ""
+		}
 		if f.Level.Rank() > model.LevelMedium.Rank() {
-			f.Description += " Nothing in the code imports it directly: it comes in with another package."
+			addSentence(f, "Nothing in the code imports it directly"+origin+".")
 			continue
 		}
-		f.Description += " Nothing in the code imports it directly: it comes in with another package, so it does not count for the grade."
+		addSentence(f, "Nothing in the code imports it directly"+origin+", so it does not count for the grade.")
 		f.Level = model.LevelInfo
 	}
 }

@@ -1,6 +1,7 @@
 package source
 
 import (
+	"bytes"
 	"regexp"
 	"strings"
 )
@@ -27,7 +28,9 @@ var (
 	pyAsPart   = regexp.MustCompile(`^\s*([\w.]+)\s+as\s+(\w+)\s*$`)
 	//Go import with a name: fp "crypto/sha1", import . "crypto/md5"
 	goImportAs = regexp.MustCompile(`^\s*(?:import\s+)?([A-Za-z_]\w*|\.)\s+"([\w./\-]+)"\s*(?://.*)?$`)
-	goVersion  = regexp.MustCompile(`^v\d+$`)
+	//Rust: use ring as r; use p256::ecdsa as sig; extern crate rsa as r;
+	rustUseAs = regexp.MustCompile(`^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:::)?(\w+(?:::\w+)*)\s+as\s+(\w+)\s*;`)
+	goVersion = regexp.MustCompile(`^v\d+$`)
 	//an exported call with no package before it, the form a dot import allows
 	goBareCall = regexp.MustCompile(`(^|[^\w.])([A-Z]\w*\s*\()`)
 	//only values that can name an algorithm or a key size are put in
@@ -75,6 +78,14 @@ func withConstants(lang string, lines []string, comments []bool) (out []string, 
 					dotPkgs = append(dotPkgs, pkg)
 				} else if m[1] != "_" && m[1] != pkg {
 					aliases[m[1]] = pkg
+				}
+				continue
+			}
+		}
+		if lang == "rust" && strings.Contains(line, " as ") {
+			if m := rustUseAs.FindStringSubmatch(line); m != nil {
+				if m[2] != "_" && m[1] != m[2] {
+					aliases[m[2]] = m[1]
 				}
 				continue
 			}
@@ -154,7 +165,11 @@ func withConstants(lang string, lines []string, comments []bool) (out []string, 
 		for a := range aliases {
 			names = append(names, regexp.QuoteMeta(a))
 		}
-		aliasUse = regexp.MustCompile(`(^|[^\w.])(` + strings.Join(names, "|") + `)(\s*[.(])`)
+		before, after := `(^|[^\w.])(`, `)(\s*[.(])`
+		if lang == "rust" {
+			before, after = `(^|[^\w.:])(`, `)(::)`
+		}
+		aliasUse = regexp.MustCompile(before + strings.Join(names, "|") + after)
 	}
 	if use == nil && propUse == nil && aliasUse == nil && dotPkg == "" {
 		return nil, nil
@@ -210,6 +225,21 @@ func withConstants(lang string, lines []string, comments []bool) (out []string, 
 		return nil, nil
 	}
 	return out, used
+}
+
+// rustAliasedCrates are the paths of the renamed Rust imports (use ring as r;) written as ring::, the form
+// rules look for to tell that a file uses the crate; nil when the file renames none
+func rustAliasedCrates(content []byte) []byte {
+	if !bytes.Contains(content, []byte(" as ")) {
+		return nil
+	}
+	var out []byte
+	for _, line := range SplitLines(content) {
+		if m := rustUseAs.FindStringSubmatch(line); m != nil {
+			out = append(out, "\n"+m[1]+"::"...)
+		}
+	}
+	return out
 }
 
 // goPackageName is the name a Go import path is used by when the import gives none: its last element,

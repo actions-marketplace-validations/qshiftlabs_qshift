@@ -128,12 +128,17 @@ match:
     - '\bdecrepit\.ciphers\.algorithms\.\w+'
     - '(^|[^.\w])(TripleDES|ARC4|Blowfish|CAST5|IDEA|SEED)\s*\('
 finding:
-  algorithm: DES/3DES/RC4/Blowfish
+  algorithm: DES/3DES/RC4/Blowfish/CAST5/IDEA/SEED
   primitive: cipher
   level: high
   confidence: high
   cnsa2: "Broken or deprecated cipher. CNSA 2.0 cipher: AES-256."
   fix: "Use AESGCM with a 256-bit key (cryptography.hazmat.primitives.ciphers.aead.AESGCM)."
+  downgrade:
+    pattern: '\bSEED\s*\('
+    not_pattern: '\b(TripleDES|ARC4|Blowfish|CAST5|IDEA)\s*\('
+    level: info
+    note: "SEED is not broken, but it has only 128-bit keys and is not a CNSA 2.0 cipher"
 ---
 id: py-pyca-mlkem768
 language: python

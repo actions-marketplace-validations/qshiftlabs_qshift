@@ -23,7 +23,7 @@ var namedAlgs = []namedAlg{
 	{"ECDSA", regexp.MustCompile(`(?i)ecdsa|(^|[^a-z])es(256|384|512)([^0-9]|$)`), []string{"ECDSA", "EC", "ECC"}},
 	{"ECDH", regexp.MustCompile(`(?i)ecdh`), []string{"ECDH", "EC", "ECC"}},
 	{"EC", regexp.MustCompile(`(?i)(^|[^a-z])ec([^a-z]|$)|secp\d|prime256v1|(^|[^a-z])p-?(256|384|521)([^0-9]|$)|elliptic|(^|[^a-z])ec(keypair|key|privatekey|publickey|parameterspec|genparameterspec|point|curve|domainparameters)`), []string{"EC", "ECC"}},
-	{"RSA", regexp.MustCompile(`(?i)rsa|(^|[^a-z])[rp]s(256|384|512)([^0-9]|$)`), []string{"RSA"}},
+	{"RSA", regexp.MustCompile(`(?i)rsa|pkcs1encoding|x931signer|(^|[^a-z])[rp]s(256|384|512)([^0-9]|$)`), []string{"RSA"}},
 	{"DSA", regexp.MustCompile(`(?i)(^|[^a-z]|with)dsa`), []string{"DSA"}},
 	{"DH", regexp.MustCompile(`(?i)(^|[^a-z])dh([^a-z]|$)|diffie`), []string{"DH"}},
 	{"MD5", regexp.MustCompile(`(?i)md5`), []string{"MD5"}},
@@ -35,6 +35,19 @@ var namedAlgs = []namedAlg{
 	{"RC4", regexp.MustCompile(`(?i)rc4|arcfour`), []string{"RC4"}},
 	{"RC2", regexp.MustCompile(`(?i)rc2`), []string{"RC2"}},
 	{"Blowfish", regexp.MustCompile(`(?i)blowfish`), []string{"Blowfish"}},
+	{"CAST5", regexp.MustCompile(`(?i)cast5`), []string{"CAST5"}},
+	{"IDEA", regexp.MustCompile(`IDEA`), []string{"IDEA"}},
+	{"Skipjack", regexp.MustCompile(`(?i)skipjack`), []string{"Skipjack"}},
+	{"XTEA", regexp.MustCompile(`XTEA`), []string{"XTEA"}},
+	{"TEA", regexp.MustCompile(`\bTEA`), []string{"TEA"}},
+	{"RC5", regexp.MustCompile(`RC5`), []string{"RC5"}},
+	{"SEED", regexp.MustCompile(`SEED`), []string{"SEED"}},
+	{"EC-KCDSA", regexp.MustCompile(`(?i)ec-?kcdsa`), []string{"EC-KCDSA"}},
+	{"KCDSA", regexp.MustCompile(`(?i)kcdsa`), []string{"KCDSA"}},
+	{"HAETAE", regexp.MustCompile(`(?i)haetae`), []string{"HAETAE"}},
+	{"AIMer", regexp.MustCompile(`(?i)aimer`), []string{"AIMer"}},
+	{"SMAUG-T", regexp.MustCompile(`(?i)smaug`), []string{"SMAUG-T"}},
+	{"NTRU+", regexp.MustCompile(`(?i)ntruplus`), []string{"NTRU+"}},
 	{"Falcon", regexp.MustCompile(`(?i)falcon|fn[-_]?dsa`), []string{"Falcon"}},
 	{"SPHINCS+", regexp.MustCompile(`(?i)sphincs|slh[-_]?dsa`), []string{"SPHINCS+"}},
 }
@@ -48,7 +61,7 @@ var (
 )
 
 // a more specific name hides the general one it was also matched as
-var hides = map[string][]string{"3DES": {"DES"}, "ECDSA": {"EC"}, "ECDH": {"EC"}, "X25519": {"ECDH", "EC"}, "Ed25519": {"EdDSA"}, "Ed448": {"EdDSA"}}
+var hides = map[string][]string{"3DES": {"DES"}, "ECDSA": {"EC"}, "ECDH": {"EC"}, "X25519": {"ECDH", "EC"}, "Ed25519": {"EdDSA"}, "Ed448": {"EdDSA"}, "EC-KCDSA": {"KCDSA"}}
 
 var pqFams = []struct {
 	name string

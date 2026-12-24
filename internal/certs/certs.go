@@ -33,9 +33,13 @@ const PublicCAFix = "Nothing to change now. Public certificate authorities canno
 
 // WaitOnPublicCA marks the quantum-vulnerable key findings of a publicly trusted chain as waiting.
 func WaitOnPublicCA(fs []model.Finding) {
+	waitOnPublicCA(fs, PublicCAFix)
+}
+
+func waitOnPublicCA(fs []model.Finding, fix string) {
 	for i, f := range fs {
 		if f.RuleID == "cert-key-rsa" || f.RuleID == "cert-key-ecc" {
-			fs[i].WaitingOn, fs[i].Fix = WaitPublicCA, PublicCAFix
+			fs[i].WaitingOn, fs[i].Fix = WaitPublicCA, fix
 		}
 	}
 }
@@ -55,11 +59,7 @@ func IsChromeRoot(c *x509.Certificate) bool {
 func FileFindings(c *x509.Certificate, loc model.Location, what string, now time.Time) []model.Finding {
 	fs := Findings(c, loc, what, now)
 	if IsChromeRoot(c) {
-		for i, f := range fs {
-			if f.RuleID == "cert-key-rsa" || f.RuleID == "cert-key-ecc" {
-				fs[i].WaitingOn, fs[i].Fix = WaitPublicCA, RootCopyFix
-			}
-		}
+		waitOnPublicCA(fs, RootCopyFix)
 	}
 	return fs
 }

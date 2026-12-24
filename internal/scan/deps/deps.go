@@ -80,6 +80,8 @@ type dep struct {
 	lock    bool // from a lock file, which wins over the manifests in its folder and below
 	line    int
 	text    string
+	//the direct dependency that brings in a package the project does not name itself (npm lock files)
+	via string
 }
 
 // file collects what one manifest gives.
@@ -341,6 +343,9 @@ func evaluate(files []*file, libs []*Library, now time.Time) []model.Finding {
 				seen[id] = true
 				fd.Location = model.Location{Path: f.rel, Line: d.line}
 				fd.Snippet = source.Snippet(d.text)
+				if d.via != "" {
+					addSentence(&fd, "It comes in with "+d.via+" (npm ls "+d.name+" shows every path).")
+				}
 				out = append(out, fd)
 			}
 		}
@@ -374,6 +379,18 @@ func coveredBy(locks []lockDir, dir string) bool {
 	return false
 }
 
+func packageInfo(d dep) *model.PackageInfo {
+	return &model.PackageInfo{Ecosystem: d.eco, Name: d.name, Version: d.version, Exact: d.exact, PURL: purl(d), Via: d.via}
+}
+
+// addSentence puts text after the description, closing the sentence before it
+func addSentence(fd *model.Finding, text string) {
+	if d := fd.Description; d != "" && !strings.HasSuffix(d, ".") {
+		fd.Description += "."
+	}
+	fd.Description += " " + text
+}
+
 // check grades one dependency against its library entry; ok is false when there is nothing to say
 func check(lib *Library, d dep) (model.Finding, bool) {
 	label := d.name
@@ -387,7 +404,7 @@ func check(lib *Library, d dep) (model.Finding, bool) {
 		Primitive: "library",
 		CNSA2:     lib.CNSA2,
 		Fix:       lib.Fix,
-		Package:   &model.PackageInfo{Ecosystem: d.eco, Name: d.name, Version: d.version, Exact: d.exact, PURL: purl(d)},
+		Package:   packageInfo(d),
 	}
 	if lib.Below == "" {
 		fd.Level, fd.Confidence, fd.Description = lib.level, "high", lib.Problem
@@ -440,7 +457,7 @@ func endOfSupport(lib *Library, d dep, now time.Time) (model.Finding, bool) {
 		Description: st.Sentence(d.version) + " Known flaws found after that stay open.",
 		Fix:         "Move to a supported branch: " + st.Upgrade + ".",
 		CNSA2:       "Weak today: a library without security fixes. The supported branches are also the ones with post-quantum support.",
-		Package:     &model.PackageInfo{Ecosystem: d.eco, Name: d.name, Version: d.version, Exact: d.exact, PURL: purl(d)},
+		Package:     packageInfo(d),
 	}, true
 }
 

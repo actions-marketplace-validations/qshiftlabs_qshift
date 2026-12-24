@@ -602,6 +602,9 @@ func (b *builder) library(p *model.PackageInfo) string {
 	case p.Version != "":
 		c.Properties = append(c.Properties, property{"qshift:version-range", p.Version})
 	}
+	if p.Via != "" {
+		c.Properties = append(c.Properties, property{"qshift:comes-in-with", p.Via})
+	}
 	b.add(c)
 	return ref
 }

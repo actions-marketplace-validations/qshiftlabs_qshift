@@ -49,7 +49,7 @@ func parseRockspec(f *file, _ []byte) {
 		}
 		for _, s := range rockString.FindAllStringSubmatch(body, -1) {
 			m := rockDep.FindStringSubmatch(s[1] + s[2])
-			if m == nil || m[1] == "lua" || m[1] == "luajit" {
+			if m == nil || luaRuntime(m[1]) {
 				continue
 			}
 			//LuaRocks ~= is "not equal", not Python's compatible release
@@ -66,11 +66,16 @@ func parseRockspec(f *file, _ []byte) {
 func parseLuarocksLock(f *file, _ []byte) {
 	for i, raw := range f.lines {
 		for _, m := range rockLockDep.FindAllStringSubmatch(luaCode(raw), -1) {
-			if m[1] != "lua" && m[1] != "luajit" {
+			if !luaRuntime(m[1]) {
 				f.add("luarocks", m[1], rockVersion(m[2]), true, true, i+1)
 			}
 		}
 	}
+}
+
+// luaRuntime reports the interpreter itself, which a rockspec lists like a package
+func luaRuntime(name string) bool {
+	return name == "lua" || name == "luajit"
 }
 
 // rockVersion drops the rockspec revision: 1.5.1-1 is version 1.5.1

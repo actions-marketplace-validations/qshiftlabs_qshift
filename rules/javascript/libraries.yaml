@@ -1,13 +1,14 @@
 id: js-node-forge-rsa
 language: javascript
-description: RSA key generation with node-forge
+description: RSA or Ed25519 key generation with node-forge
 match:
   requires_import:
     - "node-forge"
   patterns:
     - '\bpki\.rsa\.generateKeyPair\s*\('
+    - '\bed25519\.generateKeyPair\s*\('
 finding:
-  algorithm: RSA
+  algorithm: RSA/Ed25519
   primitive: signature-or-kem
   level: critical
   confidence: high
@@ -38,7 +39,7 @@ match:
   requires_import:
     - "tweetnacl"
   patterns:
-    - '\bnacl\.(sign|box)\.keyPair\s*\('
+    - '\bnacl\.(sign|box)\.keyPair(\.from\w+)?\s*\('
 finding:
   algorithm: EdDSA/XDH
   primitive: signature-or-key-agreement
@@ -55,6 +56,8 @@ match:
     - "@noble/post-quantum"
   patterns:
     - '\bml_kem(512|768)\b'
+    #its hybrids: ml_kem768_x25519, ml_kem768_p256, QSF_ml_kem768_p256
+    - '\b(QSF_|KitchenSink_)?ml_kem768_(x25519|p256)\b'
     - '\bml_dsa(44|65)\b'
   not_patterns:
     - '^\s*import\b'
@@ -75,6 +78,7 @@ match:
     - "@noble/post-quantum"
   patterns:
     - '\bml_kem1024\b'
+    - '\b(QSF_)?ml_kem1024_p384\b'
     - '\bml_dsa87\b'
   not_patterns:
     - '^\s*import\b'
@@ -287,3 +291,101 @@ finding:
   confidence: medium
   cnsa2: "Quantum-vulnerable key management: tokens encrypted today can be recorded and opened later. JOSE ML-KEM algorithms are still being standardized."
   fix: "Keep JWE payloads short-lived, drop RSA1_5 now (padding attacks), and switch to ML-KEM key management when your JOSE library supports it."
+---
+id: js-noble-slh-dsa
+language: javascript
+description: SLH-DSA signatures from @noble/post-quantum
+match:
+  requires_import:
+    - "@noble/post-quantum"
+  patterns:
+    - '\bslh_dsa_(sha2|shake)_(128|192|256)[fs]\b'
+    - '\bcreateSlhDsa\s*\('
+  not_patterns:
+    - '^\s*import\b'
+    - '\brequire\s*\('
+finding:
+  algorithm: SLH-DSA
+  primitive: signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum (FIPS 205), but not a CNSA 2.0 algorithm: CNSA 2.0 signs with ML-DSA-87, and with LMS/XMSS for firmware."
+  fix: "Use ml_dsa87 where CNSA 2.0 applies; SLH-DSA is fine under NIST IR 8547 and the EU profile."
+examples:
+  finds:
+    - |
+      import { slh_dsa_shake_256f } from '@noble/post-quantum/slh-dsa.js';
+      const sig = slh_dsa_shake_256f.sign(msg, secretKey);
+---
+id: js-noble-falcon
+language: javascript
+description: Falcon (FN-DSA) signatures from @noble/post-quantum
+match:
+  requires_import:
+    - "@noble/post-quantum"
+  patterns:
+    - '\bfalcon(512|1024)(padded)?\b'
+  not_patterns:
+    - '^\s*import\b'
+    - '\brequire\s*\('
+finding:
+  algorithm: Falcon
+  primitive: signature
+  level: medium
+  confidence: high
+  cnsa2: "Post-quantum, but not a CNSA 2.0 algorithm: CNSA 2.0 signatures are ML-DSA-87. Falcon is the planned FN-DSA (FIPS 206)."
+  fix: "Fine against quantum attacks; for National Security Systems use ml_dsa87."
+examples:
+  finds:
+    - |
+      import { falcon512 } from '@noble/post-quantum/falcon.js';
+      const keys = falcon512.keygen(seed);
+---
+id: js-jose-classic-key
+language: javascript
+description: RSA, EC or EdDSA key pair made with jose
+match:
+  requires_import:
+    - "jose"
+  patterns:
+    - '\bgenerateKeyPair\s*\(\s*[''"`]((RS|PS|ES)(256|384|512)|EdDSA|Ed25519|RSA-OAEP(-256|-384|-512)?|ECDH-ES(\+A(128|192|256)KW)?)[''"`]'
+finding:
+  algorithm: RSA/ECDSA/EdDSA/ECDH
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable key type. CNSA 2.0 replacements: ML-DSA-87, ML-KEM-1024."
+  fix: "Keep the algorithm configurable and tokens short-lived; switch to ML-DSA (RFC 9964) when your JOSE library supports it."
+examples:
+  finds:
+    - "import { generateKeyPair } from 'jose';\nconst k = await generateKeyPair('PS256', { extractable: true });"
+    - "import { generateKeyPair } from 'jose';\nconst k = await generateKeyPair('Ed25519');"
+  skips:
+    - "import { generateSecret } from 'jose';\nconst k = await generateSecret('HS256');"
+---
+id: js-lib-weak-hash
+language: javascript
+description: MD5 or SHA-1 with hash.js or @noble/hashes
+match:
+  requires_import:
+    - "hash.js"
+    - "@noble/hashes/legacy"
+    - "@noble/hashes/sha1"
+  patterns:
+    - '\bhash\.sha1\s*\(\s*\)'
+    - '(^|[^\w.$])(sha1|md5)(\.create)?\s*\('
+  not_patterns:
+    - '\bfunction\s+(sha1|md5)\s*\('
+finding:
+  algorithm: MD5/SHA-1
+  primitive: hash
+  level: high
+  confidence: high
+  cnsa2: "Broken or deprecated hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
+  fix: "Use sha384 or sha512 from the same library."
+examples:
+  finds:
+    - "import { sha1 } from '@noble/hashes/legacy.js';\nconst d = sha1(data);"
+    - "const hash = require('hash.js');\nconst d = hash.sha1().update(x).digest('hex');"
+  skips:
+    - "const hash = require('hash.js');\nconst d = hash.sha512().update(x).digest('hex');"

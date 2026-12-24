@@ -57,3 +57,37 @@ func TestFixWriteNeedsGitOrBackup(t *testing.T) {
 		t.Fatalf("in git: %d %s", code, errb.String())
 	}
 }
+
+func TestFixGo(t *testing.T) {
+	dir := t.TempDir()
+	const code = "package a\n\nimport \"crypto/tls\"\n\nvar c = &tls.Config{MinVersion: tls.VersionTLS12, CurvePreferences: []tls.CurveID{tls.X25519}}\n"
+	for name, text := range map[string]string{
+		"new/go.mod": "module a\n\ngo 1.24\n", "new/pkg/a.go": code, "new/pkg/a_test.go": code,
+		"old/go.mod": "module b\n\ngo 1.23\n", "old/b.go": code,
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errb bytes.Buffer
+	if code := cmdFix([]string{dir}, &out, &errb); code != exitOK || strings.Contains(out.String(), ".go") {
+		t.Fatalf("Go code touched without --go: %d %s %s", code, out.String(), errb.String())
+	}
+	out.Reset()
+	if code := cmdFix([]string{dir, "--go", "--write", "--backup", t.TempDir()}, &out, &errb); code != exitOK {
+		t.Fatalf("code %d: %s", code, errb.String())
+	}
+	for name, changed := range map[string]bool{"new/pkg/a.go": true, "new/pkg/a_test.go": false, "old/b.go": false} {
+		b, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		if strings.Contains(string(b), "{tls."+"X25519MLKEM768, tls.X25519}") != changed {
+			t.Errorf("%s: %s", name, b)
+		}
+	}
+	if !strings.Contains(out.String(), "needs go 1.24") {
+		t.Errorf("no hint for the old module: %s", out.String())
+	}
+}

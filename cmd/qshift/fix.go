@@ -12,6 +12,7 @@ import (
 	"github.com/qshiftlabs/qshift/internal/config"
 	"github.com/qshiftlabs/qshift/internal/fix"
 	"github.com/qshiftlabs/qshift/internal/ignore"
+	"github.com/qshiftlabs/qshift/internal/scan/deps"
 	"github.com/qshiftlabs/qshift/internal/scan/source"
 	"github.com/qshiftlabs/qshift/internal/walk"
 )
@@ -29,6 +30,7 @@ func cmdFix(args []string, stdout, stderr io.Writer) int {
 	noGitignore := fs.Bool("no-gitignore", false, "also look at files and folders that .gitignore excludes")
 	backup := fs.String("backup", "", "folder outside the scanned one to copy each file to before --write changes it; needed when the folder is not in a git repository")
 	openssl35 := fs.Bool("openssl35", false, "every server that reads these configs runs OpenSSL 3.5 or newer: keep group lists and put X25519MLKEM768 first (an older OpenSSL refuses such a list and the server does not start); default removes the list so each OpenSSL picks its own")
+	goCode := fs.Bool("go", false, "also change Go code: MinVersion below TLS 1.2 becomes tls.VersionTLS12, and tls.X25519MLKEM768 goes first in a classic-only CurvePreferences (only where go.mod asks for Go 1.24 or newer); test files are left alone")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
 		return exitError
@@ -97,7 +99,8 @@ func cmdFix(args []string, stdout, stderr io.Writer) int {
 	}
 	var writes []pending
 	for _, f := range list {
-		if source.LanguageOf(f.Rel) != "conf" || !f.Entry.Type().IsRegular() {
+		lang := source.LanguageOf(f.Rel)
+		if lang != "conf" && (lang != "go" || !*goCode || source.IsTestPathIn(root, f.Rel)) || !f.Entry.Type().IsRegular() {
 			continue
 		}
 		info, err := f.Entry.Info()
@@ -108,7 +111,12 @@ func cmdFix(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			continue
 		}
-		r := fix.Config(filepath.ToSlash(f.Rel), content, set, fix.Options{OpenSSL35: *openssl35})
+		var r fix.Result
+		if lang == "go" {
+			r = fix.GoCode(filepath.ToSlash(f.Rel), content, set, hybridGoModule(filepath.Dir(f.Path)))
+		} else {
+			r = fix.Config(filepath.ToSlash(f.Rel), content, set, fix.Options{OpenSSL35: *openssl35})
+		}
 		out.Manual = append(out.Manual, r.Manual...)
 		if len(r.Changes) == 0 {
 			continue
@@ -166,12 +174,30 @@ func cmdFix(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if len(out.Checklist) > 0 {
-		fmt.Fprintln(stdout, "\nbefore the changed configs go live:")
+		fmt.Fprintln(stdout, "\nbefore the changes go live:")
 		for _, c := range out.Checklist {
 			fmt.Fprintf(stdout, "  - %s\n", c)
 		}
 	}
 	return exitOK
+}
+
+// hybridGoModule says whether the go.mod that governs dir asks for a Go with X25519MLKEM768 in crypto/tls
+func hybridGoModule(dir string) bool {
+	d, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	for {
+		if mod, err := os.ReadFile(filepath.Join(d, "go.mod")); err == nil {
+			return deps.HybridTLS(mod)
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return false
+		}
+		d = parent
+	}
 }
 
 // inGitRepo says whether dir or a parent holds a .git folder or file

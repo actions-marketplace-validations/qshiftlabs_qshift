@@ -1,5 +1,5 @@
 // Package fix rewrites weak TLS lines in server configs (nginx, Apache, HAProxy, Caddy, Dovecot,
-// Postfix, OpenSSL). A change is kept only when a fresh scan of the changed file shows its finding
+// Postfix, OpenSSL) and, when asked, in Go code (crypto/tls). A change is kept only when a fresh scan of the changed file shows its finding
 // gone and nothing new that is as bad.
 package fix
 
@@ -79,6 +79,9 @@ var rewrites = []rewrite{
 	{"conf-groups-no-pq", "OpenSSL", regexp.MustCompile(`(?i)^(\s*)((?:Groups|Curves)\s*=\s*(?:X25519|X448|P-?256|P-?384|P-?521|prime256v1|secp\d+r1|brainpool|ffdhe).*)$`), commentOut},
 }
 
+// removedNote starts the comment behind a group list that was taken out
+const removedNote = "  # qshift fix: removed"
+
 // pq35Rewrites keep the group list and put X25519MLKEM768 first: only for servers known to run OpenSSL 3.5+ (--openssl35)
 var pq35Rewrites = []rewrite{
 	{"conf-groups-no-pq", "nginx", regexp.MustCompile(`^(\s*ssl_ecdh_curve\s+)([A-Za-z0-9][^;\s#]*)(\s*;.*)$`), func(m []string) string { return m[1] + pqGroup + ":" + m[2] + m[3] }},
@@ -93,7 +96,7 @@ var pq35Rewrites = []rewrite{
 
 // commentOut keeps the old line as a comment, so the change is easy to see and to undo
 func commentOut(m []string) string {
-	return m[1] + "# " + m[2] + "  # qshift fix: removed, the server's OpenSSL picks the groups (X25519MLKEM768 first from OpenSSL 3.5)"
+	return m[1] + "# " + m[2] + removedNote + ", the server's OpenSSL picks the groups (X25519MLKEM768 first from OpenSSL 3.5)"
 }
 
 // template markers: the real value is filled in later, so the line is left alone
@@ -129,40 +132,59 @@ func Config(rel string, content []byte, set *rules.Set, opts Options) Result {
 	if opts.OpenSSL35 {
 		list = append(append([]rewrite{}, pq35Rewrites...), rewrites...)
 	}
-	rs := set.ForLanguage("conf")
+	return apply(rel, "conf", Fixable, content, set, func(rule string, lines []string, n int) (edit, string) {
+		if templated.MatchString(lines[n-1]) {
+			return edit{}, "the line is filled from a template variable"
+		}
+		body := strings.TrimRight(lines[n-1], "\r\n")
+		for _, rw := range list {
+			if rw.rule != rule {
+				continue
+			}
+			if m := rw.re.FindStringSubmatch(body); m != nil {
+				return edit{line: n, to: rw.to(m), server: rw.server}, ""
+			}
+		}
+		return edit{}, notRewritten
+	})
+}
+
+const notRewritten = "this form of the directive is not rewritten automatically"
+
+// edit is the new text of one line (without its line end)
+type edit struct {
+	line   int
+	to     string
+	server string
+}
+
+// apply asks rewrite for a new line for every open finding of the given rules, and keeps it only when a
+// rescan of the file shows the finding gone and nothing new as bad as high
+func apply(rel, lang string, fixable []string, content []byte, set *rules.Set, rewrite func(rule string, lines []string, n int) (edit, string)) Result {
+	rs := set.ForLanguage(lang)
 	res := Result{Content: content}
-	before := source.ScanFile(rel, "conf", content, rs)
 	lines := strings.SplitAfter(string(content), "\n")
-	for _, f := range before {
-		if f.Suppressed || !slices.Contains(Fixable, f.RuleID) || f.Location.Line < 1 || f.Location.Line > len(lines) {
+	for _, f := range source.ScanFile(rel, lang, content, rs) {
+		if f.Suppressed || !slices.Contains(fixable, f.RuleID) || f.Location.Line < 1 || f.Location.Line > len(lines) {
 			continue
 		}
 		n := f.Location.Line
 		manual := func(why string) { res.Manual = append(res.Manual, Manual{rel, n, f.RuleID, why}) }
-		old := lines[n-1]
-		body, eol := strings.TrimRight(old, "\r\n"), old[len(strings.TrimRight(old, "\r\n")):]
-		if templated.MatchString(body) {
-			manual("the line is filled from a template variable")
+		e, why := rewrite(f.RuleID, lines, n)
+		if why != "" {
+			manual(why)
 			continue
 		}
-		var changed, server string
-		for _, rw := range list {
-			if rw.rule != f.RuleID {
-				continue
-			}
-			if m := rw.re.FindStringSubmatch(body); m != nil {
-				changed, server = rw.to(m), rw.server
-				break
-			}
-		}
-		if changed == "" || changed == body {
-			manual("this form of the directive is not rewritten automatically")
+		old := lines[e.line-1]
+		body := strings.TrimRight(old, "\r\n")
+		if e.to == "" || e.to == body {
+			manual(notRewritten)
 			continue
 		}
 		//keep the change only when the rescan says it helped and broke nothing
-		cur := open(source.ScanFile(rel, "conf", []byte(strings.Join(lines, "")), rs))
-		lines[n-1] = changed + eol
-		after := open(source.ScanFile(rel, "conf", []byte(strings.Join(lines, "")), rs))
+		cur := open(source.ScanFile(rel, lang, []byte(strings.Join(lines, "")), rs))
+		lines[e.line-1] = e.to + old[len(body):]
+		after := open(source.ScanFile(rel, lang, []byte(strings.Join(lines, "")), rs))
 		ok := true
 		if _, still := after[key{f.RuleID, n}]; still {
 			ok = false
@@ -173,11 +195,11 @@ func Config(rel string, content []byte, set *rules.Set, opts Options) Result {
 			}
 		}
 		if !ok {
-			lines[n-1] = old
+			lines[e.line-1] = old
 			manual("an automatic change did not pass the rescan")
 			continue
 		}
-		res.Changes = append(res.Changes, Change{Path: rel, Line: n, RuleID: f.RuleID, Before: body, After: changed, Server: server})
+		res.Changes = append(res.Changes, Change{Path: rel, Line: e.line, RuleID: f.RuleID, Before: body, After: e.to, Server: e.server})
 	}
 	if len(res.Changes) > 0 {
 		res.Content = []byte(strings.Join(lines, ""))
@@ -185,15 +207,19 @@ func Config(rel string, content []byte, set *rules.Set, opts Options) Result {
 	return res
 }
 
-// Checklist is what to confirm before the changed configs go live
+// Checklist is what to confirm before the changes go live
 func Checklist(changes []Change) []string {
 	var out []string
 	servers := map[string]bool{}
 	pinned, removed, stricter := false, false, false
 	for _, c := range changes {
 		servers[c.Server] = true
+		if c.RuleID == goCurves {
+			continue
+		}
 		if c.RuleID == "conf-groups-no-pq" {
-			if strings.Contains(c.After, pqGroup) {
+			//the note of a removed list names the group too
+			if strings.Contains(c.After, pqGroup) && !strings.Contains(c.After, removedNote) {
 				pinned = true
 			} else {
 				removed = true
@@ -222,8 +248,11 @@ func Checklist(changes []Change) []string {
 			out = append(out, "Test the config before reloading. "+tests[s])
 		}
 	}
+	if servers[goServer] {
+		out = append(out, "Go code: run go build ./... and go test ./... with the Go version of go.mod, and gofmt -l on the changed files")
+	}
 	if stricter {
-		out = append(out, "Old clients that only speak TLS 1.0/1.1 or the removed cipher suites can no longer connect: check your logs if you serve such devices")
+		out = append(out, "Old clients (and, for changed client code, old servers) that only speak TLS 1.0/1.1 or the removed cipher suites can no longer connect: check your logs if you have such devices")
 	}
 	if len(changes) > 0 {
 		out = append(out, "After the deploy, check the live server again: qshift probe HOST, or qshiftlabs.com/check")

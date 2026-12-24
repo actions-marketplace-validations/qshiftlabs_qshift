@@ -570,8 +570,14 @@ func ScanFiles(list []walk.File, set *rules.Set, opts Options) ([]model.Finding,
 func ScanFile(rel, lang string, content []byte, rs []*rules.Rule) []model.Finding {
 	var active, gated []*rules.Rule
 	imports := false
+	gate := content
+	if lang == "rust" {
+		if crates := rustAliasedCrates(content); crates != nil {
+			gate = append(content[:len(content):len(content)], crates...)
+		}
+	}
 	for _, r := range rs {
-		if r.Gate(content) {
+		if r.Gate(gate) {
 			gated = append(gated, r)
 			imports = imports || len(r.Match.RequiresImport) > 0
 		}

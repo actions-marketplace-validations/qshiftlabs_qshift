@@ -108,22 +108,26 @@ func parsePackageJSON(f *file, content []byte) {
 
 func parsePackageLock(f *file, content []byte) {
 	var lock struct {
-		Packages map[string]struct {
-			Version string `json:"version"`
-			Link    bool   `json:"link"`
-		} `json:"packages"`
+		Packages     map[string]npmEntry        `json:"packages"`
 		Dependencies map[string]json.RawMessage `json:"dependencies"`
 	}
 	if json.Unmarshal(content, &lock) != nil {
 		return
 	}
 	if len(lock.Packages) > 0 {
-		for key, p := range lock.Packages {
-			i := strings.LastIndex(key, "node_modules/")
-			if i < 0 || p.Link || p.Version == "" {
+		direct := npmDirect(lock.Packages)
+		keys := make([]string, 0, len(lock.Packages))
+		for key := range lock.Packages {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			p := lock.Packages[key]
+			if !strings.Contains(key, "node_modules/") || strings.HasSuffix(key, "/") || p.Link || p.Version == "" {
 				continue
 			}
-			f.add("npm", key[i+len("node_modules/"):], p.Version, true, true, f.lineAt(content, f.keyOffset(content, key, 0)))
+			f.add("npm", npmFolderName(key), p.Version, true, true, f.lineAt(content, f.keyOffset(content, key, 0)))
+			f.deps[len(f.deps)-1].via = direct[key]
 		}
 		return
 	}

@@ -1,0 +1,158 @@
+id: java-jose4j-classic
+language: java
+description: RSA, EC or EdDSA keys and token algorithms with jose4j
+match:
+  requires_import:
+    - "org.jose4j"
+  patterns:
+    - '\b(RsaJwkGenerator|EcJwkGenerator|OkpJwkGenerator)\.generateJwk\s*\('
+    - '\bAlgorithmIdentifiers\.(RSA_\w+|ECDSA_\w+|EDDSA)\b'
+    - '\bKeyManagementAlgorithmIdentifiers\.(RSA\w+|ECDH_ES\w*)\b'
+finding:
+  algorithm: RSA/ECDSA/ECDH/EdDSA
+  primitive: signature-or-kem
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable. CNSA 2.0 replacements: ML-DSA-87 (signatures), ML-KEM-1024 (key establishment)."
+  fix: "Plan ML-DSA tokens (ML-DSA for JOSE, RFC 9964); keep token lifetimes short and make the algorithm a setting."
+examples:
+  finds:
+    - "import org.jose4j.jwk.RsaJwkGenerator;\nRsaJsonWebKey k = RsaJwkGenerator.generateJwk(3072);"
+    - "import org.jose4j.jws.AlgorithmIdentifiers;\njws.setAlgorithmHeaderValue(AlgorithmIdentifiers.ECDSA_USING_P256_CURVE_AND_SHA256);"
+  skips:
+    - "import org.jose4j.jws.AlgorithmIdentifiers;\njws.setAlgorithmHeaderValue(AlgorithmIdentifiers.HMAC_SHA256);"
+---
+id: java-nimbus-classic-key
+language: java
+description: RSA, EC or Ed25519/X25519 keys made with Nimbus JOSE + JWT
+match:
+  requires_import:
+    - "com.nimbusds"
+  patterns:
+    - '\bnew\s+(RSA|EC)KeyGenerator\s*\('
+    - '\bnew\s+OctetKeyPairGenerator\s*\('
+finding:
+  algorithm: RSA/EC/EdDSA/XDH
+  primitive: signature-or-key-agreement
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable key type. CNSA 2.0 replacements: ML-DSA-87, ML-KEM-1024."
+  fix: "Plan ML-DSA tokens (ML-DSA for JOSE, RFC 9964); keep keys and tokens short-lived and make the algorithm a setting."
+  key_size_capture: 'RSAKeyGenerator\s*\(\s*(\d+)'
+examples:
+  finds:
+    - "import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;\nRSAKey k = new RSAKeyGenerator(3072)"
+    - "import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;\nOctetKeyPair k = new OctetKeyPairGenerator(Curve.Ed25519)"
+  skips:
+    - "import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;\nvar k = new OctetSequenceKeyGenerator(256)"
+---
+id: java-jsch-key
+language: java
+description: SSH key made with JSch
+match:
+  requires_import:
+    - "com.jcraft.jsch"
+  patterns:
+    - '\bKeyPair\.genKeyPair\s*\('
+finding:
+  algorithm: RSA/ECDSA/Ed25519/DSA
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable SSH key. CNSA 2.0 signatures: ML-DSA-87."
+  fix: "SSH keys are still classic almost everywhere: keep them rotatable, and make sure the server offers mlkem768x25519-sha256 key exchange."
+  key_size_capture: 'KeyPair\.RSA\s*,\s*(\d+)'
+examples:
+  finds:
+    - "import com.jcraft.jsch.KeyPair;\nKeyPair k = KeyPair.genKeyPair(jsch, KeyPair.RSA, 3072);"
+  skips:
+    - "import com.jcraft.jsch.KeyPair;\nKeyPair k = KeyPair.load(jsch, path);"
+---
+id: java-i2p-eddsa
+language: java
+description: Ed25519 keys and signatures with the net.i2p.crypto eddsa library
+match:
+  requires_import:
+    - "net.i2p.crypto.eddsa"
+  patterns:
+    - '\bnew\s+(EdDSAEngine|EdDSAPrivateKeySpec|net\.i2p\.crypto\.eddsa\.KeyPairGenerator)\s*\('
+    - '\bnew\s+KeyPairGenerator\s*\('
+finding:
+  algorithm: Ed25519
+  primitive: signature
+  level: critical
+  confidence: high
+  cnsa2: "Quantum-vulnerable signature. Replace with ML-DSA-87."
+  fix: "This library is no longer developed; use JDK 24+ Signature.getInstance(\"ML-DSA\") or BouncyCastle 1.79+."
+examples:
+  finds:
+    - "import net.i2p.crypto.eddsa.KeyPairGenerator;\nvar g = new KeyPairGenerator();"
+    - "import net.i2p.crypto.eddsa.EdDSAEngine;\nSignature s = new EdDSAEngine(md);"
+  skips:
+    - "import java.security.KeyPairGenerator;\nvar g = make(KeyPairGenerator.class);"
+---
+id: java-jasypt-des
+language: java
+description: Jasypt text encryptor with DES or 3DES and an MD5 key derivation
+match:
+  requires_import:
+    - "org.jasypt"
+  patterns:
+    - '\bnew\s+(org\.jasypt\.util\.\w+\.)?(BasicTextEncryptor|StrongTextEncryptor|BasicBinaryEncryptor|StrongBinaryEncryptor)\s*\('
+finding:
+  algorithm: DES/3DES
+  primitive: cipher
+  level: high
+  confidence: high
+  cnsa2: "Broken or deprecated cipher (PBEWithMD5AndDES or PBEWithMD5AndTripleDES). CNSA 2.0 cipher: AES-256."
+  fix: "Use AES256TextEncryptor (AES256BinaryEncryptor) and encrypt the stored values again."
+examples:
+  finds:
+    - "import org.jasypt.util.text.BasicTextEncryptor;\nvar e = new BasicTextEncryptor();"
+  skips:
+    - "import org.jasypt.util.text.AES256TextEncryptor;\nvar e = new AES256TextEncryptor();"
+---
+id: java-jasypt-default-des
+language: java
+description: Jasypt encryptor left at its default algorithm, PBEWithMD5AndDES
+match:
+  requires_import:
+    - "org.jasypt"
+  not_in_file:
+    - "setAlgorithm("
+    - "setConfig("
+  patterns:
+    - '\bnew\s+(org\.jasypt\.encryption\.pbe\.)?(StandardPBE(String|Byte|BigInteger|BigDecimal)Encryptor|PooledPBE(String|Byte)Encryptor)\s*\('
+finding:
+  algorithm: DES
+  primitive: cipher
+  level: high
+  confidence: medium
+  cnsa2: "Broken cipher by default (PBEWithMD5AndDES). CNSA 2.0 cipher: AES-256."
+  fix: "Call setAlgorithm(\"PBEWITHHMACSHA512ANDAES_256\") with a RandomIvGenerator, and encrypt the stored values again."
+examples:
+  finds:
+    - "import org.jasypt.encryption.pbe.StandardPBEStringEncryptor;\nvar e = new StandardPBEStringEncryptor();\ne.setPassword(p);"
+  skips:
+    - "import org.jasypt.encryption.pbe.StandardPBEStringEncryptor;\nvar e = new StandardPBEStringEncryptor();\ne.setAlgorithm(\"PBEWITHHMACSHA512ANDAES_256\");"
+---
+id: java-jasypt-md5-password
+language: java
+description: Jasypt BasicPasswordEncryptor stores passwords as salted MD5
+match:
+  requires_import:
+    - "org.jasypt"
+  patterns:
+    - '\bnew\s+(org\.jasypt\.util\.password\.)?(BasicPasswordEncryptor|RFC2307MD5PasswordEncryptor|RFC2307SMD5PasswordEncryptor)\s*\('
+finding:
+  algorithm: MD5
+  primitive: hash
+  level: high
+  confidence: high
+  cnsa2: "Broken hash. CNSA 2.0 hashes: SHA-384 or SHA-512."
+  fix: "Use a password hash made for it (Argon2id, scrypt, bcrypt, or PBKDF2 with SHA-512) and rehash at the next sign-in."
+examples:
+  finds:
+    - "import org.jasypt.util.password.BasicPasswordEncryptor;\nvar e = new BasicPasswordEncryptor();"
+  skips:
+    - "import org.jasypt.util.password.StrongPasswordEncryptor;\nvar e = new StrongPasswordEncryptor();"

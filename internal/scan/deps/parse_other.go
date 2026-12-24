@@ -113,6 +113,16 @@ func parseGodebugEnv(f *file, _ []byte) {
 	}
 }
 
+// HybridTLS reports whether the go line of a go.mod asks for a Go whose crypto/tls has X25519MLKEM768
+func HybridTLS(gomod []byte) bool {
+	for _, l := range splitLines(gomod) {
+		if m := goLine.FindStringSubmatch(strings.TrimSpace(l)); m != nil {
+			return compareVersions(m[1], goFirstHybridTLS) >= 0
+		}
+	}
+	return false
+}
+
 func parseGoMod(f *file, _ []byte) {
 	block := ""
 	var goVer, debugVer string

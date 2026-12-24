@@ -285,8 +285,9 @@ func (r *Rule) compile() error {
 		if err != nil {
 			return fmt.Errorf("rule %s: downgrade: %w", r.ID, err)
 		}
-		if lvl.Rank() >= r.level.Rank() {
-			return fmt.Errorf("rule %s: downgrade.level must be lower than %s", r.ID, r.level)
+		//the same level is allowed: then only the note is added
+		if lvl.Rank() > r.level.Rank() {
+			return fmt.Errorf("rule %s: downgrade.level must not be above %s", r.ID, r.level)
 		}
 		d.level = lvl
 	}

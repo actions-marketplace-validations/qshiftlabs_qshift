@@ -85,12 +85,15 @@ func detectJWKS(res *Result, addr string, opts Options) {
 	}
 }
 
+// userAgent is what the probe calls itself in HTTP requests
+const userAgent = "qshift-probe"
+
 func getJSON(client *http.Client, u string, v any) error {
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, u, nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "qshift-probe")
+	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
